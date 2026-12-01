@@ -2728,3 +2728,28 @@ body.hse-full #view-hr-seat .hse-trayw{position:static; flex:none; margin-top:8p
 .w-half-title{margin:10px 0 6px; font-size:12.5px; font-weight:700; color:var(--ink-soft);}
 .w-half-title:first-child{margin-top:0;}
 .w-half-title b{color:var(--ink);}
+
+/* ---- ช่องวันที่แบบแสดงผล 26 พ.ย. 2026 (ค่าจริงยังเป็น yyyy-mm-dd) ---- */
+.date-disp{position:relative;}
+.date-disp input{color:transparent !important; -webkit-text-fill-color:transparent; min-height:48px; cursor:pointer;}
+.date-disp input::-webkit-datetime-edit{opacity:0;}
+.date-disp input::-webkit-calendar-picker-indicator{cursor:pointer;}
+.date-disp .dd-text{position:absolute; left:14px; top:50%; transform:translateY(-50%); pointer-events:none;
+  font-size:16px; color:var(--ink); white-space:nowrap; max-width:calc(100% - 56px); overflow:hidden; text-overflow:ellipsis;}
+.date-disp .dd-text.empty{opacity:.5;}
+/* ---- เกณฑ์ มส. ในหน้าวิเคราะห์ขาด ลา สาย (ใช้คำนำหน้า abx- กันชนกับ .ms-warn เดิมของหน้าเช็คชื่อ) ---- */
+.abx-row{display:grid; grid-template-columns:minmax(84px,34%) 1fr auto; align-items:center; gap:8px; font-size:12.5px;}
+.abx-row .n{display:flex; flex-direction:column; line-height:1.25; font-weight:600;} .abx-row .n small{font-size:10.5px; font-weight:400; color:var(--ink-soft);}
+.abx-bar{position:relative; display:block; height:12px; background:rgba(127,127,127,.12); border-radius:6px;}
+.abx-bar .f{display:flex; width:100%; height:100%; border-radius:6px; overflow:hidden;} .abx-bar .f u{display:block; height:100%;}
+.abx-bar s{position:absolute; top:-4px; bottom:-4px; width:0; border-left:2px dashed #B3261E; text-decoration:none;}
+.abx-end{display:flex; flex-direction:column; align-items:flex-end; line-height:1.15; font-size:11.5px; color:var(--ink-soft); white-space:nowrap; min-width:44px;}
+.abx-end b{font-size:15px; color:var(--ink);} .abx-end small{font-size:10px; font-weight:700;}
+.abx-end.over b,.abx-end.over small{color:#B3261E;} .abx-end.warn small{color:#B45309; font-weight:700;} .abx-end.ok small{color:var(--ink-soft); font-weight:400;}
+.abx-dash{display:inline-block; width:0; height:11px; border-left:2px dashed #B3261E; background:none !important; border-radius:0 !important;}
+.abx-st{display:flex; align-items:flex-start; gap:8px; justify-content:space-between; padding:7px 10px; border-radius:12px; background:rgba(127,127,127,.08); cursor:pointer; font-size:12.5px;}
+.abx-st .nm{font-weight:600; flex:0 0 auto; max-width:42%;} .abx-st .chips{display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-end;}
+.abx-chip{font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; white-space:nowrap; background:#E7F6EC; color:#166534;}
+.abx-chip.over{background:#B3261E; color:#fff;} .abx-chip.warn{background:#FDE29A; color:#6B4200;}
+td.ab-c{position:relative;} .abx-over{box-shadow:inset 0 0 0 2.5px #B3261E;} .abx-warn{box-shadow:inset 0 0 0 2.5px #F59E0B;}
+.abx-tag{position:absolute; top:2px; right:3px; font-size:8.5px; line-height:1; font-weight:800; padding:2px 4px; border-radius:5px; color:#fff;} .abx-tag.o{background:#B3261E;} .abx-tag.w{background:#D97706;}
