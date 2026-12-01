@@ -46,7 +46,7 @@ const dateKey = v => {
   if(/^\d{4}-\d{2}-\d{2}T/.test(t)){ const d = new Date(t); if(!isNaN(d)) return toISO(d); }
   return "";
 };
-const fmtShort = iso => { if(!isValidDate(iso)) return "?"; const d=new Date(iso+"T00:00:00"); return `${d.getDate()}/${d.getMonth()+1}`; };
+const fmtShort = iso => { if(!isValidDate(iso)) return "?"; const d=new Date(iso+"T00:00:00"); return `${d.getDate()} ${TH_MON[d.getMonth()]}`; };   // 1 ธ.ค. (แสดงผลอย่างเดียว ค่าที่บันทึกยังเป็น yyyy-mm-dd)
 const fmtWd = iso => isValidDate(iso) ? WEEKDAYS[new Date(iso+"T00:00:00").getDay()] : "";
 const sameStr = (x, y) => String(x ?? "").trim() === String(y ?? "").trim();
 /* เทียบข้อความแบบทนทาน: ตัดช่องว่าง/อักขระล่องหนที่มักติดมาจากชีท */
@@ -63,7 +63,11 @@ function rget(r, name){
 const esc = v => String(v ?? "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const TH_MON = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
 const fmtThShort = iso => { if(!isValidDate(iso)) return "?"; const d=new Date(iso+"T00:00:00"); return `${d.getDate()} ${TH_MON[d.getMonth()]}`; };   // 2/10 → 2 ต.ค.
-const fmtLong = iso => { const d=new Date(iso+"T00:00:00"); return d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}); };
+/* ปีที่แสดงบนจอ: true = พ.ศ. (1 ธ.ค. 2569) · false = ค.ศ. (1 ธ.ค. 2026) — แก้ที่เดียว มีผลทุกหน้า (ค่าที่บันทึกลงชีทไม่เปลี่ยน) */
+const DATE_BE = true;
+const showYear_ = y => DATE_BE ? Number(y) + 543 : Number(y);
+const fmtLong = iso => { if(!isValidDate(iso)) return "?"; const d=new Date(iso+"T00:00:00"); return `${d.getDate()} ${TH_MON[d.getMonth()]} ${showYear_(d.getFullYear())}`; };   // 1 ธ.ค. 2569
+const fmtToday = () => fmtLong(toISO(new Date()));
 /* เลขที่นักเรียน แสดงหน้าชื่อ */
 const snum = no => (no===undefined||no===null||no==="") ? "" : `<b class="sn">${esc(no)}</b>`;
 const numOrNull = v => (v===""||v==null||isNaN(Number(v))) ? null : Number(v);
@@ -494,6 +498,34 @@ qsa("[data-back]").forEach(b=> b.addEventListener("click", async ()=>{
 }));
 
 /* ================= ATTENDANCE ================= */
+// ช่องเลือกวันที่แบบแสดงผล "26 พ.ย. 2026" — ค่าจริงใน input ยังเป็น yyyy-mm-dd เหมือนเดิม (อ่าน/เขียน .value ได้ตามปกติ)
+function bindDateDisplay(inp, txt, showYear){
+  if(showYear === undefined) showYear = true;
+  if(!inp || !txt) return;
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  const upd = ()=>{
+    const v = desc.get.call(inp);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || "");
+    if(!m){ txt.textContent = "เลือกวันที่"; txt.classList.add("empty"); return; }
+    txt.textContent = (+m[3]) + " " + TH_MON[+m[2]-1] + (showYear ? " " + showYear_(m[1]) : "");
+    txt.classList.remove("empty");
+  };
+  Object.defineProperty(inp, "value", {
+    configurable:true,
+    get(){ return desc.get.call(this); },
+    set(v){ desc.set.call(this, v); upd(); }
+  });
+  inp.addEventListener("input", upd);
+  inp.addEventListener("change", upd);
+  inp.addEventListener("click", ()=>{ try{ inp.showPicker && inp.showPicker(); }catch(e){} });
+  upd();
+}
+bindDateDisplay(qs("#attendDate"), qs("#attendDateText"));
+// หัวคะแนน: แสดงแค่ วัน+เดือน (เช่น 26 พ.ย.) — เปลี่ยนเป็น true ถ้าอยากให้มีปีด้วย
+["genDateA","genDateB","genDateC","actDateInput"].forEach(id => bindDateDisplay(qs("#"+id), qs("#"+id+"Text"), false));
+// สรุปการมาเรียน (วันที่เริ่ม / วันสอน B, C) และบันทึกหลังสอน: แสดง 1 ธ.ค. 2569 (ค่าจริงยังเป็น yyyy-mm-dd)
+["repStart","repDateB","repDateC","teachDate"].forEach(id => bindDateDisplay(qs("#"+id), qs("#"+id+"Text")));
+
 qs("#attendStartBtn").addEventListener("click", async ()=>{
   exitFocusMode();
   const room = qs("#attendRoom").value, subject = qs("#attendSubject").value.trim(), date = qs("#attendDate").value;
@@ -1134,10 +1166,10 @@ function saveHoursWeek(room, subject, v){
     else localStorage.removeItem(hoursKey(room, subject));
   }catch(e){}
 }
-/* เกณฑ์ มส. (หมดสิทธิ์สอบ): คาบต่อสัปดาห์ × 18 สัปดาห์ × 20% = คาบต่อสัปดาห์ × 3.6 (ปัดเศษตามหลักคณิตศาสตร์)
+/* เกณฑ์ มส. (หมดสิทธิ์สอบ): คาบต่อสัปดาห์ × 18 สัปดาห์ × 20% = คาบต่อสัปดาห์ × 3.6 (ปัดขึ้นเสมอ)
    ขาด+ลา "เกิน" ค่านี้ (ไม่ใช่เท่ากับ) ถึงจะติด มส. */
 function msThreshold(hoursWeek){
-  return hoursWeek>0 ? Math.round(hoursWeek * GEN_WEEKS * 0.2) : null;
+  return hoursWeek>0 ? Math.ceil(hoursWeek * GEN_WEEKS * 0.2 - 1e-9) : null;   // ปัดขึ้นเสมอ (7.2 → 8)
 }
 /* Homeroom ไม่ลงใน Act และไม่มีจำนวนคาบ → แสดงทุกวัน จ.-ศ. นับจากวันที่เริ่ม ยาว GEN_WEEKS สัปดาห์ */
 const isRepHomeroom = subject => isHomeroomName(subject);
@@ -1358,11 +1390,14 @@ function openRepMismatch(name, d){
 }
 /* สร้างข้อมูลบันทึกจากแถวเดิม โดยเปลี่ยนสถานะของนักเรียนคนเดียว (ใช้ addAttendance ซึ่งเป็น upsert ตามวัน — แก้แถวเดิม ไม่เพิ่มแถวใหม่) */
 function repMmPayload(rec, name, status, date){
+  const targets = Array.isArray(name) ? name : [name];   // รับได้ทั้งชื่อเดียวและหลายชื่อ (ใช้ตอนแก้ทีเดียวทั้งหมด)
   const row = rec.row;
   const roster = studentsOfRoom(rep.room).map(s=>({ name:String(s["ชื่อ-สกุล"]||"").trim(), no:s["เลขที่"] }));
   const sets = { absent:new Set(rec.absent), leave:new Set(rec.leave), late:new Set(rec.late) };
-  Object.values(sets).forEach(x=> x.delete(name));
-  if(sets[status]) sets[status].add(name);
+  targets.forEach(nm=>{
+    Object.values(sets).forEach(x=> x.delete(nm));
+    if(sets[status]) sets[status].add(nm);
+  });
   const idx = n => { const i = roster.findIndex(r=>r.name===n); return i<0 ? 1e9 : i; };
   const names = k => [...sets[k]].sort((a,b)=> idx(a)-idx(b));
   const nos = list => list.map(n=> roster.find(r=>r.name===n)?.no).filter(v=> v!==undefined && v!==null && v!=="").join(", ");
@@ -1390,6 +1425,121 @@ async function saveRepMismatch(){
   hideSaving();
   renderRepTable();
   toast(fail || "แก้ไขการเช็คชื่อแล้ว");
+}
+
+/* ---------- ปุ่มเดียวแก้ทั้งหมด: Homeroom เช็คว่า "ขาด" แต่วิชาคณิต (พื้นฐาน/เพิ่มเติม) วันเดียวกันเช็คว่า "มา" → แก้ Homeroom เป็น "สาย" ----------
+   ถ้าคณิตอีกวิชาเช็คอย่างอื่น (ขาด/ลา/สาย) ถือว่าไม่ชัดเจน: โชว์ให้เห็นแต่ไม่ติ๊กไว้ล่วงหน้า */
+let repBulk = null;
+function repBulkCandidates(){
+  if(rep.mode !== "hr") return [];
+  const mathSubs = repMathSubjects(rep.room); if(!mathSubs.length) return [];
+  const hrRecs = repRecsOf(rep.room, rep.subject);
+  const mRecs = mathSubs.map(sub=> ({ label:repMathLabel(sub), recs:repRecsOf(rep.room, sub) }));
+  const out = [];
+  scoreRoster(rep.room).forEach(st=>{
+    rep.dates.forEach(d=>{
+      if(!hrRecs.has(d) || repStatusIn(hrRecs, st.label, d) !== "absent") return;
+      const maths = mRecs.filter(m=> m.recs.has(d)).map(m=> ({ label:m.label, s:repStatusIn(m.recs, st.label, d) }));
+      if(!maths.some(m=> m.s === "present")) return;
+      out.push({ name:st.label, no:st.no, date:d, maths, conflict: maths.some(m=> m.s !== "present"), on:false });
+    });
+  });
+  out.forEach(c=> c.on = !c.conflict);
+  return out;
+}
+function ensureRepBulkModal(){
+  if(qs("#modalRepBulk")) return;
+  ensureRepMmStyle();
+  const st = document.createElement("style"); st.id = "repBulkStyle";
+  st.textContent = `
+  .mm-fixbtn{display:inline-flex; align-items:center; gap:6px; margin-top:9px; padding:9px 14px; border:0; border-radius:10px; background:#D97706; color:#fff; font:inherit; font-size:13px; font-weight:700; cursor:pointer;}
+  .mm-fixbtn:active{opacity:.85;}
+  #modalRepBulk .bk-sum{font-size:12.5px; color:var(--ink-soft,#6B7488); margin:-4px 0 10px; line-height:1.55;}
+  #modalRepBulk .bk-tools{display:flex; gap:8px; margin-bottom:8px;}
+  #modalRepBulk .bk-list{max-height:48vh; overflow:auto; border:1px solid var(--line,#EEF1F7); border-radius:12px;}
+  #modalRepBulk .bk-date{position:sticky; top:0; background:var(--card,#fff); font-size:12px; font-weight:700; color:var(--ink-soft,#6B7488); padding:7px 12px; border-bottom:1px solid var(--line,#EEF1F7);}
+  #modalRepBulk label.bk-row{display:flex; align-items:center; gap:10px; padding:9px 12px; border-bottom:1px solid var(--line,#EEF1F7); cursor:pointer;}
+  #modalRepBulk label.bk-row input{width:18px; height:18px; flex:none; accent-color:#D97706;}
+  #modalRepBulk .bk-name{flex:1; min-width:0; font-size:13.5px; font-weight:600;}
+  #modalRepBulk .bk-name small{display:block; font-weight:500; font-size:11.5px; color:#9AA3B8; margin-top:1px;}
+  #modalRepBulk .bk-name small.cf{color:#D97706;}
+  #modalRepBulk .bk-arrow{font-size:12px; font-weight:700; white-space:nowrap; color:#92400E;}
+  #modalRepBulk .bk-list > :last-child{border-bottom:0;}`;
+  document.head.appendChild(st);
+  const m = document.createElement("div");
+  m.className = "modal-backdrop"; m.id = "modalRepBulk";
+  m.innerHTML = `<div class="modal-sheet">
+    <h3>แก้ Homeroom ขาด → สาย ทีเดียว</h3>
+    <div class="bk-sum" id="bkSum"></div>
+    <div class="bk-tools">
+      <button class="btn btn-outline btn-sm" id="bkAll" type="button">เลือกทั้งหมด</button>
+      <button class="btn btn-outline btn-sm" id="bkNone" type="button">ไม่เลือก</button>
+    </div>
+    <div class="bk-list" id="bkList"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="bkCancel" type="button">ปิด</button>
+      <button class="btn btn-primary" id="bkSave" type="button" disabled>แก้เป็นสาย</button>
+    </div>
+  </div>`;
+  document.body.appendChild(m);
+  const close = ()=> m.classList.remove("active");
+  qs("#bkCancel", m).addEventListener("click", close);
+  m.addEventListener("click", e=>{ if(e.target===m) close(); });
+  qs("#bkAll", m).addEventListener("click", ()=>{ repBulk?.forEach(c=> c.on = true); repBulkRender(); });
+  qs("#bkNone", m).addEventListener("click", ()=>{ repBulk?.forEach(c=> c.on = false); repBulkRender(); });
+  qs("#bkList", m).addEventListener("change", e=>{
+    const cb = e.target.closest("input[data-i]"); if(!cb || !repBulk) return;
+    repBulk[+cb.dataset.i].on = cb.checked; repBulkRefresh();
+  });
+  qs("#bkSave", m).addEventListener("click", saveRepBulk);
+}
+function repBulkRefresh(){
+  const n = repBulk ? repBulk.filter(c=>c.on).length : 0;
+  const b = qs("#bkSave"); b.disabled = !n; b.textContent = n ? `แก้เป็นสาย ${n} ช่อง` : "แก้เป็นสาย";
+}
+function repBulkRender(){
+  const list = repBulk || [];
+  const byDate = new Map(); list.forEach((c,i)=>{ if(!byDate.has(c.date)) byDate.set(c.date, []); byDate.get(c.date).push(i); });
+  qs("#bkList").innerHTML = [...byDate.entries()].map(([d, idxs])=> `<div class="bk-date">${esc(fmtWd(d))} ${esc(fmtLong(d))}</div>` +
+    idxs.map(i=>{ const c = list[i];
+      const said = c.maths.map(m=> `${esc(m.label)}: ${MM_LBL[m.s] || m.s}`).join(" · ");
+      return `<label class="bk-row"><input type="checkbox" data-i="${i}"${c.on?" checked":""}>
+        <span class="bk-name">${snum(c.no)}${esc(c.name)}<small class="${c.conflict?"cf":""}">${said}${c.conflict?" · คณิตเช็คไม่ตรงกันเอง":""}</small></span>
+        <span class="bk-arrow">ขาด → สาย</span></label>`; }).join("")).join("");
+  const conf = list.filter(c=>c.conflict).length;
+  qs("#bkSum").innerHTML = `ห้อง ${esc(rep.room)} · พบ <b>${list.length} ช่อง</b> (${new Set(list.map(c=>c.name)).size} คน) ที่ Homeroom เช็คขาด แต่คณิตเช็คว่ามา` +
+    (conf ? `<br>⚠ ${conf} ช่องที่คณิตอีกวิชาเช็คอย่างอื่น ไม่ได้ติ๊กไว้ให้ — ตรวจดูแล้วติ๊กเองได้` : "");
+  repBulkRefresh();
+}
+function openRepBulk(){
+  const list = repBulkCandidates();
+  if(!list.length){ toast("ไม่พบช่องที่ Homeroom ขาด แต่คณิตมาเรียน"); return; }
+  ensureRepBulkModal();
+  repBulk = list;
+  repBulkRender();
+  qs("#modalRepBulk").classList.add("active");
+}
+async function saveRepBulk(){
+  const picked = (repBulk||[]).filter(c=>c.on); if(!picked.length) return;
+  qs("#modalRepBulk").classList.remove("active");
+  showSaving(`กำลังแก้ ${picked.length} ช่อง เป็นสาย...`);
+  try{ const fresh = await apiGet("attendance"); if(Array.isArray(fresh)) state.attendance = fresh; }catch(err){ /* ใช้ข้อมูลที่โหลดไว้ */ }
+  const byDate = new Map(); picked.forEach(c=>{ if(!byDate.has(c.date)) byDate.set(c.date, []); byDate.get(c.date).push(c.name); });
+  const hrRecs = repRecsOf(rep.room, rep.subject);
+  let done = 0, skipped = 0, fail = "";
+  for(const [d, names] of byDate){
+    const rec = hrRecs.get(d);
+    const todo = rec ? names.filter(n=> rec.absent.has(n)) : [];   // กันกรณีมีคนแก้ไปแล้ว
+    skipped += names.length - todo.length;
+    if(!todo.length) continue;
+    const res = await apiPost(repMmPayload(rec, todo, "late", d));
+    if(!res.success){ fail = res.message || "บันทึกไม่สำเร็จ"; break; }
+    done += todo.length;
+  }
+  await loadAll(["attendance"]);
+  hideSaving();
+  renderRepTable();
+  toast(fail ? `${fail} (แก้ได้แล้ว ${done} ช่อง)` : `แก้เป็นสายแล้ว ${done} ช่อง` + (skipped ? ` · ข้าม ${skipped} ช่องที่ไม่ใช่ขาดแล้ว` : ""));
 }
 
 function renderRepTable(){
@@ -1444,7 +1594,10 @@ function renderRepTable(){
 
   if(mmCells){
     mmBox.style.display = "";
-    mmBox.innerHTML = `⚠ เช็คไม่ตรงกับวิชาคณิต <b>${mmCells} ช่อง</b> (${mmStudents.size} คน) · เทียบกับ ${mathSubs.map(s=>esc(repMathLabel(s))).join(", ")} · แตะช่องที่มี ⚠ เพื่อดูว่าแต่ละวิชาเช็คอะไรไว้และแก้ไขได้ทันที`;
+    const bulkN = repBulkCandidates().length;
+    mmBox.innerHTML = `⚠ เช็คไม่ตรงกับวิชาคณิต <b>${mmCells} ช่อง</b> (${mmStudents.size} คน) · เทียบกับ ${mathSubs.map(s=>esc(repMathLabel(s))).join(", ")} · แตะช่องที่มี ⚠ เพื่อดูว่าแต่ละวิชาเช็คอะไรไว้และแก้ไขได้ทันที` +
+      (bulkN ? `<br><button type="button" class="mm-fixbtn" id="repBulkBtn">⚡ แก้ Homeroom ขาด → สาย ทีเดียว (${bulkN} ช่อง)</button>` : "");
+    mmBox.onclick = e=>{ if(e.target.closest("#repBulkBtn")) openRepBulk(); };
   }
 
   if(msNames.length){
@@ -2285,8 +2438,8 @@ function ensurePrintModal(){
       <div class="field"><label>ถึงงาน</label><select id="prToW"></select></div>
     </div>
     <div id="prByDate" class="pr-row" style="display:none;">
-      <div class="field"><label>ตั้งแต่วันที่</label><input type="date" id="prFromD"></div>
-      <div class="field"><label>ถึงวันที่</label><input type="date" id="prToD"></div>
+      <div class="field"><label>ตั้งแต่วันที่</label><div class="date-disp"><input type="date" id="prFromD"><span class="dd-text" id="prFromDText"></span></div></div>
+      <div class="field"><label>ถึงวันที่</label><div class="date-disp"><input type="date" id="prToD"><span class="dd-text" id="prToDText"></span></div></div>
     </div>
     <div class="pr-quick"><button type="button" data-q="all">📚 ทั้งเทอม</button><button type="button" data-q="today">📅 ถึงวันนี้</button></div>
     <label class="sw"><input type="checkbox" id="prNames"><span class="sw-track"></span>แสดงชื่องานในหัวคอลัมน์</label>
@@ -2364,7 +2517,7 @@ function openPrintModal(){
   qs("#prFromW",m).innerHTML = opts; qs("#prToW",m).innerHTML = opts;
   qs("#prFromW",m).value = "0"; qs("#prToW",m).value = String(acts.length-1);
   const lo = acts[0].date, hi = acts[acts.length-1].date;
-  ["#prFromD","#prToD"].forEach(s=>{ const el = qs(s,m); el.min = lo; el.max = hi; });
+  ["#prFromD","#prToD"].forEach(s=>{ const el = qs(s,m); el.min = lo; el.max = hi; bindDateDisplay(el, qs(s+"Text",m)); });
   qs("#prFromD",m).value = lo; qs("#prToD",m).value = hi;
   qs("#prNames",m).checked = PR_ST.names;
   prSyncMode();
@@ -5122,13 +5275,26 @@ const AB_DAYS = [[1, "จ", "จันทร์"], [2, "อ", "อังคา�
 const AB_KIND = { absent:["ขาดเรียน", "เลขที่ขาดเรียน", "ขาด"], leave:["ลา", "เลขที่ลา", "ลา"], late:["สาย", "เลขที่สาย", "สาย"] };
 const AB_MODES = { al:["ขาด+ลา", ["absent", "leave"]], ab:["ขาด", ["absent"]], lv:["ลา", ["leave"]], lt:["สาย", ["late"]] };
 const AB_COL = { absent:"#EC4899", leave:"#F59E0B", late:"#38BDF8" };
-const hra = { mode:"al", view:"day", sort:"no", sortCol:null, dayDesc:false, data:null };
+const hra = { mode:"al", view:"day", sort:"no", sortCol:null, dayDesc:false, msAll:false, data:null };
 const abList = v => String(v ?? "").split(",").map(x=>x.trim()).filter(Boolean);
 /* ชุดคีย์ของคนที่ขาด/ลา/สายในรายการเช็คชื่อหนึ่งรายการ (ถ้ามีเลขที่ใช้ "เลขที่|ชื่อ" แยกชื่อซ้ำ) */
 function abKeySet(rec, kind){
   const n = abList(rget(rec, AB_KIND[kind][0])), o = abList(rget(rec, AB_KIND[kind][1]));
   return new Set(n.map((nm, i)=> o.length === n.length ? `${o[i]}|${nm}` : nm));
 }
+/* ลิมิต มส. ต่อวิชา = คาบ/สัปดาห์ × 18 สัปดาห์ × 20%  (1 คาบ = 18 → 3.6 ปัดขึ้น 4 · 2 คาบ = 36 → 7.2 ปัดขึ้น 8 · 3 คาบ = 54 → 10.8 ปัดขึ้น 11)
+   นับเฉพาะ "ขาด + ลา" (สายไม่นับ) · ขาด+ลา มากกว่าลิมิตที่ปัดขึ้นแล้ว = ติด มส. (เช่น ลิมิต 8 → คาบที่ 9 ติด) · เท่าลิมิตพอดียังไม่ติด */
+const abTotal = s => s.week * GEN_WEEKS;
+const abRaw = s => abTotal(s) * 0.2;                              // 20% ดิบ เช่น 7.2
+const abLimit = s => Math.ceil(abRaw(s) - 1e-9);                  // ปัดขึ้นเสมอ: 3.6→4 · 7.2→8 · 10.8→11
+const abMaxOk = s => abLimit(s);                                  // ขาด/ลาได้สูงสุดกี่คาบ (คาบถัดไปติด มส.)
+const abFmt = n => Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10);
+function abMs(s, u){
+  const used = u ? (u.absent || 0) + (u.leave || 0) : 0, lim = abLimit(s), ok = abMaxOk(s);
+  const st = used > lim ? "over" : (used > 0 && ok - used <= 1) ? "warn" : "ok";
+  return { used, lim, ok, left: Math.max(0, ok - used), over: Math.max(0, used - ok), pct: Math.round(used / abTotal(s) * 1000) / 10, st };
+}
+const AB_MS_TXT = { over:"ติด มส.", warn:"เสี่ยง มส.", ok:"ปกติ" };
 const abHas = (set, st) => set.has(`${st.no}|${st.name}`) || set.has(st.name);
 const abSum = (o, kinds) => kinds.reduce((t, k)=> t + (o ? (o[k] || 0) : 0), 0);
 const abHeat = n => n >= 6 ? "h4" : n >= 4 ? "h3" : n >= 2 ? "h2" : n >= 1 ? "h1" : "";
@@ -5172,10 +5338,10 @@ function hraCompute(){
       const u = { absent:0, leave:0, late:0, parts:[] };
       Object.keys(o.perDay).forEach(d=>{
         const x = S.days[d]; if(!x) return;
-        Object.keys(AB_KIND).forEach(k=>{ u[k] += x[k] * o.perDay[d]; });
+        ["absent", "leave"].forEach(k=>{ u[k] += x[k] * o.perDay[d]; });   // รายวิชาไม่นับ "สาย" (สายใช้กับ Homeroom เท่านั้น)
         u.parts.push({ d:Number(d), per:o.perDay[d], x });
       });
-      if(u.absent || u.leave || u.late) S.subs[o.id] = u;
+      if(u.absent || u.leave) S.subs[o.id] = u;
     });
   });
   const subjects = [...subj.values()].sort((a, b)=> b.week - a.week || a.name.localeCompare(b.name, "th"));
@@ -5197,7 +5363,9 @@ const abSubNames = (D, d) => Object.keys(D.dayMap[d] || {}).map(id=>{ const s = 
 
 /* ---------- วาดหน้าวิเคราะห์ ---------- */
 function renderHrAbsent(){
+  if(hra.mode === "lt" && hra.view === "sub") hra.view = "day";   // สายไม่มีแยกตามวิชา
   const kinds = AB_MODES[hra.mode][1], D = hra.data = hraCompute();
+  const subBtn = qs('#hraView [data-v="sub"]'); if(subBtn){ subBtn.disabled = hra.mode === "lt"; subBtn.title = hra.mode === "lt" ? "สายใช้กับ Homeroom (ตามวัน) เท่านั้น" : ""; subBtn.style.opacity = hra.mode === "lt" ? ".45" : ""; }
   qs("#hraSub").textContent = `${hr.room} · ภาคเรียนที่ ${period.term}`;
   qsa("#hraMode [data-m]").forEach(b=> b.classList.toggle("on", b.dataset.m === hra.mode));
   qsa("#hraView [data-v]").forEach(b=> b.classList.toggle("on", b.dataset.v === hra.view));
@@ -5212,27 +5380,53 @@ function renderHrAbsent(){
   }
   const noTable = !D.hasTable ? `<div class="hint" style="margin:0 0 10px;">⚠️ ยังไม่ได้จัดตารางเรียน — ยังดูแบบ “ตามวัน” ได้ แต่แบบ “ตามวิชา” ต้องจัดตารางเรียนก่อน <button type="button" class="ab-mini" id="hraGoTable">🗓️ ไปจัดตาราง</button></div>` : "";
   /* รวมทั้งห้อง */
+  const AL = ["absent", "leave"];
   const dayAgg = AB_DAYS.map(d=>{ const o = { absent:0, leave:0, late:0 }; D.rows.forEach(r=>{ const x = r.days[d[0]]; if(x) Object.keys(o).forEach(k=> o[k] += x[k]); }); return { d, o, n:abSum(o, kinds), checks:D.checksByDay[d[0]] || 0 }; });
   const subAgg = D.subjects.map(s=>{ const o = { absent:0, leave:0, late:0 }; D.rows.forEach(r=>{ const x = r.subs[s.id]; if(x) Object.keys(o).forEach(k=> o[k] += x[k]); }); return { s, o, n:abSum(o, kinds) }; })
     .sort((a, b)=> b.n - a.n || b.s.week - a.s.week || a.s.name.localeCompare(b.s.name, "th"));
-  const stuAgg = D.rows.map(r=>{ const o = { absent:0, leave:0, late:0 }; Object.values(r.days).forEach(x=> Object.keys(o).forEach(k=> o[k] += x[k])); return { r, o, n:abSum(o, kinds) }; })
-    .filter(x=>x.n > 0).sort((a, b)=> b.n - a.n || (Number(a.r.st.no) || 0) - (Number(b.r.st.no) || 0)).slice(0, 5);
+  const chartSub = hra.view === "sub" && D.hasTable;
+  /* รายวิชา: คนที่ขาด+ลามากสุด เทียบลิมิต (เส้นประ) */
+  const subStat = D.hasTable ? D.subjects.map(s=>{
+    let worst = null, over = 0;
+    D.rows.forEach(r=>{ const u = r.subs[s.id]; if(!u) return; const m = abMs(s, u); if(m.st === "over") over++; if(!worst || m.used > worst.m.used) worst = { r, u, m }; });
+    return { s, worst, over, lim:abLimit(s), top:worst ? worst.m.used : 0 };
+  }).sort((a, b)=> b.over - a.over || b.top - a.top || b.s.week - a.s.week || a.s.name.localeCompare(b.s.name, "th")) : [];
+  /* รายคน: เกินเกณฑ์ / ใกล้เกณฑ์ (เรียงคนที่เหลือน้อยสุดขึ้นก่อน) */
+  const msStu = D.hasTable ? D.rows.map(r=>{
+    const items = D.subjects.map(s=>({ s, m:abMs(s, r.subs[s.id]) })).sort((a, b)=> (a.m.lim - a.m.used) - (b.m.lim - b.m.used) || a.s.name.localeCompare(b.s.name, "th"));
+    return { r, items, over:items.filter(x=>x.m.st === "over"), min:items.length ? items[0].m.lim - items[0].m.used : 999 };
+  }).sort((a, b)=> a.min - b.min || (Number(a.r.st.no) || 0) - (Number(b.r.st.no) || 0)) : [];
+  const msOverStu = msStu.filter(x=>x.over.length);
   const dayShow = hra.dayDesc ? dayAgg.slice().sort((a, b)=> b.n - a.n || a.d[0] - b.d[0]) : dayAgg;
-  const maxD = Math.max(1, ...dayAgg.map(x=>x.n)), maxS = Math.max(1, ...subAgg.map(x=>x.n)), maxU = Math.max(1, ...stuAgg.map(x=>x.n));
+  const maxD = Math.max(1, ...dayAgg.map(x=>x.n));
+  const maxV = Math.max(1, ...subStat.map(x=> Math.max(x.lim, x.top))) * 1.08;
   const topDay = Math.max(...dayAgg.map(x=>x.n)) > 0 ? dayAgg.slice().sort((a, b)=> b.n - a.n)[0].d[2] : "";
-  const legend = `<div class="ab-lg">${kinds.map(k=>`<span><i style="background:${AB_COL[k]}"></i>${AB_KIND[k][2]}</span>`).join("")}</div>`;
+  const legend = chartSub
+    ? `<div class="ab-lg"><span><i style="background:${AB_COL.absent}"></i>ขาด</span><span><i style="background:${AB_COL.leave}"></i>ลา</span><span><i class="abx-dash"></i>ลิมิต มส. (20% ปัดขึ้น)</span></div>`
+    : `<div class="ab-lg">${kinds.map(k=>`<span><i style="background:${AB_COL[k]}"></i>${AB_KIND[k][2]}</span>`).join("")}</div>`;
+  const chart = chartSub
+    ? `<div class="ab-subs">${subStat.map(x=>`<div class="abx-row"><span class="n">${esc(x.s.name)}<small>${x.s.week} คาบ/สัปดาห์</small></span><i class="abx-bar" title="${x.worst ? esc(x.worst.r.st.nick || x.worst.r.st.name) + " ขาด+ลามากสุด" : "ยังไม่มีใครขาด/ลา"}"><span class="f">${x.worst ? abSeg(x.worst.u, AL, maxV, "h") : ""}</span><s style="left:${(x.lim / maxV * 100).toFixed(1)}%"></s></i><span class="abx-end ${x.over ? "over" : ""}"><b>${x.top}</b>/${x.lim}${x.over ? `<small>เกิน ${x.over} คน</small>` : ""}</span></div>`).join("")}</div>
+       <div class="hint" style="margin:6px 0 0;">แท่ง = คนที่ขาด+ลามากสุดในวิชานั้น (คาบ) · เส้นประ = ลิมิต มส. ต่อท้ายแท่ง · ไม่นับสาย</div>`
+    : `<div class="ab-subs">${dayShow.map(x=>`<div class="ab-sub"><span class="n">${x.d[2]}<small>เช็ค Homeroom ${x.checks} ครั้ง</small></span><i>${abSeg(x.o, kinds, maxD, "h")}</i><b>${x.n}</b></div>`).join("")}</div>
+       <div style="text-align:right; margin-top:6px;"><button type="button" class="ab-mini" id="hraDayDesc">${hra.dayDesc ? "เรียง จ-ศ" : "เรียงมาก→น้อย"}</button></div>`;
+  /* คนเกินเกณฑ์ (ปุ่มแสดงเพิ่มเติม = ทุกคน ว่าขาด/ลาได้อีกกี่คาบ) */
+  const chip = (x, over)=> `<span class="abx-chip ${over ? "over" : x.m.st}">${esc(x.s.name)} ${over ? `${x.m.used}/${x.m.lim}` : `เหลือ ${x.m.left}`}</span>`;
+  const stuRow = x=>{
+    const chips = x.over.length ? x.over.map(o=> chip(o, true)).join("") : x.items.filter(i=>i.m.st !== "over").slice(0, 2).map(i=> chip(i, false)).join("");
+    return `<div class="abx-st ab-row" data-k="${esc(x.r.st.key)}"><span class="nm">${snum(x.r.st.no)}${esc(x.r.st.nick || x.r.st.name)}</span><span class="chips">${chips || `<span class="abx-chip ok">ปกติ</span>`}</span></div>`;
+  };
+  const msHtml = D.hasTable ? `<div class="ab-h2">เกินเกณฑ์ มส. แล้ว <small>${msOverStu.length ? msOverStu.length + " คน · แตะชื่อเพื่อดูรายคน" : ""}</small></div>
+    ${msOverStu.length ? `<div class="ab-subs">${msOverStu.map(stuRow).join("")}</div>` : `<div class="hrm-done">🎉 ยังไม่มีใครเกินลิมิต มส. ในวิชาใดเลย</div>`}
+    <div style="text-align:center; margin-top:8px;"><button type="button" class="ab-mini" id="hraMsMore">${hra.msAll ? "ซ่อน ▴" : "แสดงเพิ่มเติม · ดูทุกคนว่าเหลือขาด/ลาได้อีกกี่คาบ ▾"}</button></div>
+    ${hra.msAll ? `<div class="ab-subs" style="margin-top:8px;">${msStu.map(stuRow).join("")}</div><div class="hint" style="margin:6px 0 0;">แสดง 2 วิชาที่เหลือน้อยสุดของแต่ละคน · “เหลือ N” = ขาด/ลาได้อีก N คาบ ก่อนติด มส.</div>` : ""}` : "";
   ov.innerHTML = noTable + `<div class="ab-ov">
-    <div class="ab-ov-h"><b>ภาพรวมทั้งห้อง · ${esc(AB_MODES[hra.mode][0])}</b>${topDay ? `<span>วัน${esc(topDay)}มากที่สุด</span>` : `<span>ยังไม่มีรายการ 🎉</span>`}</div>${legend}
-    <div class="ab-h2">ตามวัน → วิชาที่เรียนวันนั้น <button type="button" class="ab-mini" id="hraDayDesc">${hra.dayDesc ? "เรียง จ-ศ" : "เรียงมาก→น้อย"}</button></div>
-    <div class="ab-subs">${dayShow.map(x=>`<div class="ab-dayrow"><div class="ab-sub"><span class="n">${x.d[2]}<small>เช็ค Homeroom ${x.checks} ครั้ง</small></span><i>${abSeg(x.o, kinds, maxD, "h")}</i><b>${x.n}</b></div><div class="ab-dsub">${abSubNames(D, x.d[0]) || "<em>ไม่มีในตาราง</em>"}</div></div>`).join("")}</div>
-    ${D.hasTable ? `<div class="ab-h2">ตามวิชา · คาบที่ขาด (มาก→น้อย)</div>
-    <div class="ab-subs">${subAgg.map(x=>`<div class="ab-sub"><span class="n">${esc(x.s.name)}<small>เรียน ${Object.keys(x.s.perDay).sort().map(d=>AB_DAYS.find(a=>a[0] === Number(d))[1] + (x.s.perDay[d] > 1 ? "×" + x.s.perDay[d] : "")).join(" ")} · ${x.s.week} คาบ/สัปดาห์</small></span><i>${abSeg(x.o, kinds, maxS, "h")}</i><b>${x.n}</b></div>`).join("")}</div>` : ""}
-    ${stuAgg.length ? `<div class="ab-h2">นักเรียนที่มากสุด 5 อันดับ <small>(จำนวนวัน) แตะเพื่อดูรายคน</small></div>
-    <div class="ab-subs">${stuAgg.map((x, i)=>`<div class="ab-sub ab-top ab-row" data-k="${esc(x.r.st.key)}"><span class="n"><em>${i + 1}</em>${esc(x.r.st.nick || x.r.st.name)}<small>เลขที่ ${esc(x.r.st.no)}</small></span><i>${abSeg(x.o, kinds, maxU, "h")}</i><b>${x.n}</b></div>`).join("")}</div>` : ""}
+    <div class="ab-ov-h"><b>ภาพรวมทั้งห้อง · ${esc(chartSub ? "ขาด+ลา เทียบเกณฑ์ มส." : AB_MODES[hra.mode][0] + " ตามวัน")}</b>${chartSub ? `<span>เกิน ${msOverStu.length} คน</span>` : topDay ? `<span>วัน${esc(topDay)}มากที่สุด</span>` : `<span>ยังไม่มีรายการ 🎉</span>`}</div>${legend}
+    ${chart}
+    ${msHtml}
   </div>`;
   info.textContent = `ข้อมูลจากเช็คชื่อ Homeroom ${D.records} ครั้ง` + (D.weekend ? ` · ข้ามวันเสาร์-อาทิตย์ ${D.weekend}` : "") + (hra.view === "sub" ? " · ตัวเลข = คาบ" : " · ตัวเลข = วัน");
   /* ตารางรายคน */
-  const cols = hra.view === "day" ? AB_DAYS.map(d=>({ key:d[0], label:d[1], title:d[2] })) : subAgg.map(x=>({ key:x.s.id, label:x.s.name, title:x.s.name + " (คาบ)" }));
+  const cols = hra.view === "day" ? AB_DAYS.map(d=>({ key:d[0], label:d[1], title:d[2] })) : subAgg.map(x=>({ key:x.s.id, label:x.s.name, title:x.s.name + " (คาบ) · ลิมิต มส. " + abFmt(abLimit(x.s)) + " คาบ จาก " + abTotal(x.s) }));
   const cell = (r, c) => abSum(hra.view === "day" ? r.days[c.key] : r.subs[c.key], kinds);
   let rows = D.rows.map(r=>({ r, total:cols.reduce((t, c)=> t + cell(r, c), 0) }));
   const col = hra.sortCol != null ? cols.find(c=>String(c.key) === String(hra.sortCol)) : null;
@@ -5242,12 +5436,16 @@ function renderHrAbsent(){
   const tbody = rows.map(({ r, total })=>{
     const st = r.st;
     return `<tr class="ab-row" data-k="${esc(st.key)}"><td class="name-cell">${snum(st.no)}${esc(st.nick || st.name)}${st.nick ? `<small class="nm-sub">${esc(st.name)}</small>` : ""}</td>` +
-      cols.map(c=>{ const v = cell(r, c); return `<td class="ab-c ${abHeat(v)}">${v || "·"}</td>`; }).join("") +
+      cols.map(c=>{
+        const v = cell(r, c); let ms = "";
+        if(hra.view === "sub"){ const sj = D.subjects.find(x=>x.id === c.key); if(sj){ const m = abMs(sj, r.subs[sj.id]); if(m.st !== "ok") ms = " abx-" + m.st; } }
+        return `<td class="ab-c ${abHeat(v)}${ms}">${v || "·"}${ms ? `<b class="abx-tag ${ms.trim() === "abx-over" ? "o" : "w"}">${ms.trim() === "abx-over" ? "มส." : "ใกล้"}</b>` : ""}</td>`;
+      }).join("") +
       `<td class="ab-c tot ${abHeat(total)}">${total || "·"}</td></tr>`;
   }).join("");
   hra.last = { rows, cols, cell, D };
   wrap.innerHTML = `<table class="score-table ab-table"><thead>${thead}</thead><tbody>${tbody}</tbody></table>
-    <div class="hint" style="padding:10px 12px 0;">แตะหัวคอลัมน์เพื่อเรียงมาก→น้อย · แตะชื่อนักเรียนเพื่อดูรายคน · สีเข้มขึ้น = ครั้งมากขึ้น<br>“ตามวิชา” คำนวณจาก: ขาดวันนั้นกี่ครั้ง × วิชานั้นเรียนกี่คาบในวันนั้นตามตารางเรียน</div>`;
+    <div class="hint" style="padding:10px 12px 0;">แตะหัวคอลัมน์เพื่อเรียงมาก→น้อย · แตะชื่อนักเรียนเพื่อดูรายคน · สีเข้มขึ้น = ครั้งมากขึ้น<br>“ตามวิชา” คำนวณจาก: ขาดวันนั้นกี่ครั้ง × วิชานั้นเรียนกี่คาบในวันนั้นตามตารางเรียน${hra.view === "sub" ? `<br><b class="abx-tag o" style="position:static;">มส.</b> กรอบแดง = ขาด+ลาเกินลิมิต (20% ปัดขึ้น) · <b class="abx-tag w" style="position:static;">ใกล้</b> กรอบส้ม = เหลือขาด/ลาได้อีกไม่เกิน 1 คาบ` : ""}</div>`;
 }
 
 /* ---------- รายละเอียดรายคน (มีกราฟ) ---------- */
@@ -5260,10 +5458,14 @@ function openHrAbsentDetail(key){
   const dayRows = AB_DAYS.map(d=>({ d, o:r.days[d[0]] || {}, n:abSum(r.days[d[0]], ALL) }));
   const dayShow = hra.dayDesc ? dayRows.slice().sort((a, b)=> b.n - a.n || a.d[0] - b.d[0]) : dayRows;
   const maxD = Math.max(1, ...dayRows.map(x=>x.n));
-  const subRows = D.subjects.map(s=>({ s, u:r.subs[s.id] })).filter(x=>x.u).map(x=>({ ...x, n:abSum(x.u, ALL) })).sort((a, b)=> b.n - a.n || a.s.name.localeCompare(b.s.name, "th"));
-  const maxS = Math.max(1, ...subRows.map(x=>x.n));
+  const AL = ["absent", "leave"];
+  const MS_ORD = { over:0, warn:1, ok:2 };
+  const subRows = D.subjects.map(s=>({ s, u:r.subs[s.id], ms:abMs(s, r.subs[s.id]) })).filter(x=>x.ms.used > 0)
+    .sort((a, b)=> MS_ORD[a.ms.st] - MS_ORD[b.ms.st] || b.ms.used - a.ms.used || a.s.name.localeCompare(b.s.name, "th"));
+  const msBad = subRows.filter(x=>x.ms.st === "over");
+  const maxS = Math.max(1, ...D.subjects.map(s=>abLimit(s)), ...subRows.map(x=>x.ms.used)) * 1.08;
+  const limNote = [...new Set(D.subjects.map(s=>s.week))].sort((a, b)=> a - b).map(w=> `${w} คาบ/สัปดาห์ = ${abLimit({ week:w })}`).join(" · ");
   const txt = o => ALL.map(k=> o && o[k] ? `${AB_KIND[k][2]} ${o[k]}` : "").filter(Boolean).join(" · ") || "·";
-  const why = u => u.parts.map(p=>`${AB_DAYS.find(a=>a[0] === p.d)[1]} ${abSum(p.x, ALL)} ครั้ง${p.per > 1 ? ` × ${p.per} คาบ` : ""}`).join(" + ");
   const recent = r.list.slice().sort((a, b)=> a.date < b.date ? 1 : -1).slice(0, 15).map(x=>
     `<div class="ab-ev ${x.kind}"><b>${fmtThShort(x.date)} (${AB_DAYS.find(d=>d[0] === x.dow)[1]})</b><span>วัน${abDayName(x.dow)}${abSubNames(D, x.dow) ? " · " + abSubNames(D, x.dow) : ""}</span><i>${AB_KIND[x.kind][2]}</i></div>`).join("");
   const none = !r.list.length;
@@ -5271,14 +5473,19 @@ function openHrAbsentDetail(key){
     (none ? `<div class="hrm-done">🎉 ยังไม่เคยขาด ลา หรือสาย</div>` :
     `<div class="ab-h2">ตามวัน (จำนวนวัน) ${hra.dayDesc ? "· มาก→น้อย" : ""}</div>
      <div class="ab-subs">${dayShow.map(x=>`<div class="ab-sub"><span class="n">${x.d[2]}</span><i>${abSeg(x.o, ALL, maxD, "h")}</i><b class="t">${x.n || "·"}</b></div>`).join("")}</div>
-     ${D.hasTable ? `<div class="ab-h2">ตามวิชา · คาบที่พลาด (มาก→น้อย)</div>
-     <div class="ab-subs">${subRows.map(x=>`<div class="ab-sub two"><span class="n">${esc(x.s.name)}<small>${esc(txt(x.u))} · ${esc(why(x.u))}</small></span><i>${abSeg(x.u, ALL, maxS, "h")}</i><b class="t">${x.n}</b></div>`).join("")}</div>` : ""}
-     <div class="ab-lg" style="margin-top:6px;">${ALL.map(k=>`<span><i style="background:${AB_COL[k]}"></i>${AB_KIND[k][2]}</span>`).join("")}</div>
+     ${D.hasTable ? `<div class="ab-h2">ตามวิชา · ขาด+ลา เทียบเกณฑ์ มส. <small>${msBad.length ? "ติด มส. " + msBad.length + " วิชา" : "ยังไม่เกินลิมิต"}</small></div>
+     <div class="ab-lg"><span><i style="background:${AB_COL.absent}"></i>ขาด</span><span><i style="background:${AB_COL.leave}"></i>ลา</span><span><i class="abx-dash"></i>ลิมิต มส.</span></div>
+     ${subRows.length ? `<div class="ab-subs">${subRows.map(x=>`<div class="abx-row"><span class="n">${esc(x.s.name)}<small>ขาด ${x.u.absent || 0} · ลา ${x.u.leave || 0}</small></span><i class="abx-bar"><span class="f">${abSeg(x.u, AL, maxS, "h")}</span><s style="left:${(abLimit(x.s) / maxS * 100).toFixed(1)}%"></s></i><span class="abx-end ${x.ms.st}"><b>${x.ms.used}</b>/${abLimit(x.s)}<small>${x.ms.st === "over" ? "ติด มส." : "เหลือ " + x.ms.left}</small></span></div>`).join("")}</div>` : `<div class="hint" style="margin:0;">ยังไม่ขาด/ลาในวิชาใดเลย</div>`}
+     <div class="hint" style="margin:6px 0 0;">ลิมิต = คาบ/สัปดาห์ × 18 × 20% ปัดขึ้น (${esc(limNote)})</div>` : ""}
      <div class="ab-h2">ล่าสุด</div><div class="ab-evs">${recent}</div>`);
   const actions = [{ text:"📋 คัดลอกสรุป", cls:"btn-primary", keep:true, fn: async ()=>{
     const lines = [`📊 ${hrLabel(r.st)} · ${hr.room} · ภาคเรียนที่ ${period.term}`, `ขาด ${tot.absent} · ลา ${tot.leave} · สาย ${tot.late} (วัน)`, "", "ตามวัน:"];
     dayRows.forEach(x=>{ if(x.n) lines.push(`  ${x.d[2]}: ${txt(x.o)}`); });
-    if(D.hasTable){ lines.push("", "ตามวิชา (คาบที่พลาด):"); subRows.forEach(x=> lines.push(`  ${x.s.name}: ${txt(x.u)}  [${why(x.u)}]`)); }
+    if(D.hasTable){
+      lines.push("", `ตามวิชา เทียบเกณฑ์ มส. (ขาด+ลา · ลิมิต 20% ปัดขึ้น):`);
+      subRows.forEach(x=> lines.push(`  ${x.s.name}: ${x.ms.used}/${abLimit(x.s)} คาบ → ${x.ms.st === "over" ? "ติด มส. (เกิน " + x.ms.over + " คาบ)" : "เหลือขาด/ลาได้อีก " + x.ms.left + " คาบ"}`));
+      if(!subRows.length) lines.push("  ยังไม่ขาด/ลาในวิชาใดเลย");
+    }
     toast((await copyToClipboard(lines.join("\n"))) ? "คัดลอกสรุปแล้ว ✓" : "คัดลอกไม่สำเร็จ");
   } }, { text:"ปิด", cls:"btn-outline" }];
   actions.splice(1, 0, { text:"📸 รูปคนนี้", cls:"btn-outline", fn: ()=> hraShowStudentImage(key) });
@@ -5301,6 +5508,7 @@ async function drawHrAbsentCanvas(ov){
   const mode = (ov && ov.mode) || hra.mode, view = (ov && ov.view) || hra.view;
   const { rows, cols, cell, D } = L, isSub = view === "sub";
   const pal = AB_IMG_PAL[mode];
+  const msOn = isSub && mode === "al" && D.hasTable;   // หน้า ขาด+ลา ตามวิชา: ใส่กรอบ/ป้าย มส. และแถวลิมิต
   const FF = "'Noto Sans Thai','Sarabun',Tahoma,sans-serif";
   try{ await Promise.all(["500","700"].map(w=> document.fonts.load(`${w} 16px 'Noto Sans Thai'`, "กขคง"))); }catch(e){}
   const SC = 2, F = (w,s)=> `${w} ${s}px ${FF}`;
@@ -5309,7 +5517,7 @@ async function drawHrAbsentCanvas(ov){
   const ell = (t, maxW, f)=>{ t = String(t); if(mw(t,f) <= maxW) return t; while(t.length>1 && mw(t+"…",f) > maxW) t = t.slice(0,-1); return t+"…"; };
 
   // ---- ขนาด ----
-  const PAD = 22, BAN_H = 84, CHIP_H = 60, ROW_H = 32, NOW = 46, CELL = isSub ? 46 : 58, TOTW = 70, FOOT_H = isSub ? 60 : 44;
+  const PAD = 22, BAN_H = 84, CHIP_H = 60, ROW_H = 32, NOW = 46, CELL = isSub ? 46 : 58, TOTW = 70, FOOT_H = isSub ? (msOn ? 84 : 60) : 44;
   const names = rows.map(x=> String(hrLabel(x.r.st) ?? ""));
   const NAMEW = Math.min(300, Math.max(160, Math.ceil(Math.max(0, ...names.map(n=> mw(n, F(500,15))))) + 28));
   const vFont = F(600,12.5);
@@ -5320,7 +5528,7 @@ async function drawHrAbsentCanvas(ov){
   const BANNER = { al:["#7B61F0","#D6489B","#FF8A5B"], ab:["#BE185D","#E11D74","#FF6B9A"], lv:["#C2570C","#E08A0B","#FBBF24"] }[mode] || ["#7B61F0","#D6489B","#FF8A5B"];
   const sub = `ภาคเรียนที่ ${period.term} · ${AB_MODES[mode][0]} · ${isSub ? "ตามวิชา (จำนวนคาบ)" : "ตามวัน (จำนวนวัน)"} · เช็คชื่อ Homeroom ${D.records} ครั้ง`;
   const W = Math.max(Math.ceil(tblW + PAD*2), Math.ceil(Math.max(mw(title, F(700,24)), mw(sub, F(500,13))) + PAD*2 + 80), 520);
-  const nRows = rows.length + 1;   // + แถวรวมทั้งห้อง
+  const nRows = rows.length + (msOn ? 2 : 1);   // + แถวรวมทั้งห้อง (+ แถวลิมิต มส.)
   const ty = PAD + BAN_H + 12 + CHIP_H + 12, th = HEAD_H + nRows*ROW_H;
   const H = ty + th + 14 + FOOT_H;
 
@@ -5401,6 +5609,15 @@ async function drawHrAbsentCanvas(ov){
         c.fillStyle = pal.cells[lv][0]; rr(x+4, y+4, CELL-8, ROW_H-8, 8); c.fill();
         c.fillStyle = pal.cells[lv][1]; c.font = F(700,14); c.fillText(String(v), x+CELL/2, cy+.5);
       }else{ c.fillStyle = "#C5CCDD"; c.font = F(500,14); c.fillText("·", x+CELL/2, cy); }
+      if(msOn){
+        const sj = D.subjects.find(z=> z.id === col.key), m = sj ? abMs(sj, r.subs[sj.id]) : null;
+        if(m && m.st !== "ok"){
+          const cc = m.st === "over" ? "#B3261E" : "#F59E0B", tg = m.st === "over" ? "มส." : "ใกล้", tw = mw(tg, F(700,8.5)) + 6;
+          c.strokeStyle = cc; c.lineWidth = 2.2; rr(x+3, y+3, CELL-6, ROW_H-6, 8); c.stroke();
+          c.fillStyle = cc; rr(x+CELL-tw-2, y+1, tw, 11, 4); c.fill();
+          c.fillStyle = "#fff"; c.font = F(700,8.5); c.textAlign = "center"; c.fillText(tg, x+CELL-tw/2-2, y+6.5);
+        }
+      }
     });
     const xt = tx + tblW - TOTW;
     c.textAlign = "center";
@@ -5422,6 +5639,16 @@ async function drawHrAbsentCanvas(ov){
   });
   c.fillStyle = pal.acc; c.fillText(String(rows.reduce((t, x)=> t + x.total, 0)), tx+tblW-TOTW/2, scy);
 
+  // แถวลิมิต มส. (เฉพาะหน้า ขาด+ลา ตามวิชา)
+  if(msOn){
+    const ly = sy + ROW_H, lcy = ly + ROW_H/2;
+    c.fillStyle = "#FDE8E8"; c.fillRect(tx, ly, tblW, ROW_H);
+    c.fillStyle = "#B3261E"; c.font = F(700,13); c.textAlign = "center"; c.fillText("ลิมิต มส. (20% ปัดขึ้น)", tx+(NOW+NAMEW)/2, lcy);
+    cols.forEach((col, j)=>{ const sj = D.subjects.find(z=> z.id === col.key); if(sj){ c.font = F(700,14); c.fillText(String(abLimit(sj)), tx+NOW+NAMEW+j*CELL+CELL/2, lcy); } });
+  }
+
+  c.fillStyle = pal.acc; c.fillText(String(rows.reduce((t, x)=> t + x.total, 0)), tx+tblW-TOTW/2, scy);
+
   // เส้นแบ่งคอลัมน์บางๆ
   c.strokeStyle = "rgba(120,140,190,.20)"; c.lineWidth = 1;
   for(let j=0;j<=cols.length;j++){ const x = Math.round(tx+NOW+NAMEW+j*CELL)+.5; c.beginPath(); c.moveTo(x,ty+HEAD_H); c.lineTo(x,ty+th); c.stroke(); }
@@ -5436,11 +5663,15 @@ async function drawHrAbsentCanvas(ov){
     c.fillStyle = pal.cells[lv][0]; rr(lx, fy-9, 18, 18, 6); c.fill();
     c.fillStyle = "#4A5778"; c.font = F(500,12); c.fillText(t, lx+24, fy); lx += 24 + mw(t, F(500,12)) + 14;
   });
-  const dt = new Date().toLocaleDateString("th-TH", { day:"numeric", month:"long", year:"numeric" });
+  const dt = fmtToday();
   c.textAlign = "right"; c.fillStyle = "#7C879F"; c.font = F(500,12); c.fillText(`สร้างเมื่อ ${dt}`, tx+tblW, fy);
   if(isSub){
     c.textAlign = "left"; c.fillStyle = "#7C879F"; c.font = F(500,11.5);
     c.fillText(ell("คาบที่ขาด = จำนวนครั้งที่ขาดวันนั้น × จำนวนคาบของวิชานั้นในวันนั้นตามตารางเรียน", tblW, F(500,11.5)), tx, fy+24);
+    if(msOn){
+      c.fillStyle = "#B3261E"; c.font = F(700,11.5); c.fillText(ell("มส. (กรอบแดง) = ขาด+ลาเกินลิมิต   ·   ใกล้ (กรอบส้ม) = เหลือขาด/ลาได้อีกไม่เกิน 1 คาบ", tblW, F(700,11.5)), tx, fy+44);
+      c.fillStyle = "#7C879F"; c.font = F(500,11.5); c.fillText(ell(abLimNote(D), tblW, F(500,11.5)), tx, fy+62);
+    }
   }
   return cv;
 }
@@ -5507,7 +5738,7 @@ function hraNoLate(D){
 }
 const AB_PAD = 22, AB_BAN = 84, AB_CHIP = 60;
 const abSafe = t => String(t ?? "").replace(/[\\\/:*?"<>|]+/g, "-").trim();
-const abDate = () => new Date().toLocaleDateString("th-TH", { day:"numeric", month:"long", year:"numeric" });
+const abDate = () => fmtToday();
 let _abFonts = false;
 async function abKit(){
   if(!_abFonts){ try{ await Promise.all(["500","600","700"].map(w=> document.fonts.load(`${w} 16px 'Noto Sans Thai'`, "กขคง"))); }catch(e){} _abFonts = true; }
@@ -5558,6 +5789,17 @@ function abStack(g, x, y, w, h, o, kinds, max){
   let cx = x; kinds.forEach(k=>{ const v = (o && o[k]) || 0; if(!v) return; const sw = v / max * w; c.fillStyle = AB_COL[k]; c.fillRect(cx,y,sw,h); cx += sw; });
   c.restore();
 }
+/* แท่งซ้อน (ขาด/ลา) + เส้นประแดง = ลิมิต มส. ต่อท้ายแท่ง */
+function abLimBar(g, x, y, w, h, o, kinds, max, lim){
+  abStack(g, x, y, w, h, o, kinds, max);
+  const { c } = g, lx = x + Math.min(w, lim / max * w);
+  c.save(); c.strokeStyle = "#B3261E"; c.lineWidth = 2; c.setLineDash([3, 2]); c.beginPath(); c.moveTo(lx, y - 5); c.lineTo(lx, y + h + 5); c.stroke(); c.restore();
+}
+function abMsPill(K, g, cx, cy, st, text){
+  const { c, rr } = g, { F } = K, pw = 72, P = { over:["#B3261E", "#FFFFFF"], warn:["#FDE29A", "#6B4200"], ok:["#E7F6EC", "#166534"] }[st];
+  c.fillStyle = P[0]; rr(cx - pw/2, cy - 11, pw, 22, 11); c.fill(); c.fillStyle = P[1]; c.textAlign = "center"; c.font = F(700,12); c.fillText(text, cx, cy + .5);
+}
+const abLimNote = D => { const w = [...new Set(D.subjects.map(s=> s.week))].sort((a, b)=> a - b); return `ลิมิต มส. = คาบ/สัปดาห์ × 18 × 20% ปัดขึ้น (${w.map(n=> `${n} คาบ = ${abLimit({ week:n })}`).join(" · ")}) · นับเฉพาะขาด+ลา ไม่นับสาย`; };
 function abNum(K, g, cx, cy, v, kind){
   const { c, rr } = g, { F } = K, lv = abLevel(v); c.textAlign = "center";
   if(lv >= 0){ const p = AB_IMG_PAL[AB_PALK[kind]].cells[lv]; c.fillStyle = p[0]; rr(cx-19,cy-12,38,24,9); c.fill(); c.fillStyle = p[1]; c.font = F(700,14); c.fillText(String(v), cx, cy+.5); }
@@ -5587,80 +5829,82 @@ async function drawHrOverviewCanvas(){
   const W = 820, CW = W - AB_PAD*2, X0 = AB_PAD + 16, IW = CW - 32;
   const agg = f => { const o = { absent:0, leave:0, late:0 }; D.rows.forEach(r=>{ const x = f(r); if(x) AB_ALL.forEach(k=> o[k] += x[k]); }); return o; };
   const dayAgg = AB_DAYS.map(d=>{ const o = agg(r=> r.days[d[0]]); return { d, o, n:abSumAll(o) }; });
-  const subAgg = D.subjects.map(s=>{ const o = agg(r=> r.subs[s.id]); return { s, o, n:abSumAll(o) }; })
-    .sort((a, b)=> (b.o.absent + b.o.leave) - (a.o.absent + a.o.leave) || b.n - a.n || b.s.week - a.s.week || a.s.name.localeCompare(b.s.name, "th"));
-  const stuAgg = D.rows.map(r=>{ const o = { absent:0, leave:0, late:0 }; Object.values(r.days).forEach(x=> AB_ALL.forEach(k=> o[k] += x[k])); return { r, o, n:abSumAll(o) }; })
-    .filter(x=> x.n > 0).sort((a, b)=> (b.o.absent + b.o.leave) - (a.o.absent + a.o.leave) || b.n - a.n || (Number(a.r.st.no) || 0) - (Number(b.r.st.no) || 0)).slice(0, 5);
   const tot = agg(r=> { const o = { absent:0, leave:0, late:0 }; Object.values(r.days).forEach(x=> AB_ALL.forEach(k=> o[k] += x[k])); return o; });
   const nHit = D.rows.filter(r=> r.list.length).length;
-  const maxD = Math.max(1, ...dayAgg.map(x=> x.n)), maxS = Math.max(1, ...subAgg.map(x=> x.n)), maxU = Math.max(1, ...stuAgg.map(x=> x.n));
+  const maxD = Math.max(1, ...dayAgg.map(x=> x.n));
+  /* ตามวิชา: คนที่ขาด+ลามากสุดเทียบลิมิต มส. */
+  const subStat = D.hasTable ? D.subjects.map(s=>{
+    let worst = null, over = 0;
+    D.rows.forEach(r=>{ const u = r.subs[s.id]; if(!u) return; const m = abMs(s, u); if(m.st === "over") over++; if(!worst || m.used > worst.m.used) worst = { r, u, m }; });
+    return { s, worst, over, lim:abLimit(s), top:worst ? worst.m.used : 0 };
+  }).sort((a, b)=> b.over - a.over || b.top - a.top || b.s.week - a.s.week || a.s.name.localeCompare(b.s.name, "th")) : [];
+  const maxV = Math.max(1, ...subStat.map(x=> Math.max(x.lim, x.top))) * 1.08;
+  /* คนที่เกินเกณฑ์แล้ว */
+  const msStu = D.hasTable ? D.rows.map(r=>({ r, over:D.subjects.map(s=>({ s, m:abMs(s, r.subs[s.id]) })).filter(x=> x.m.st === "over") })).filter(x=> x.over.length)
+    .sort((a, b)=> b.over.length - a.over.length || (Number(a.r.st.no) || 0) - (Number(b.r.st.no) || 0)) : [];
+  const MS_MAX = 16, msShow = msStu.slice(0, MS_MAX);
 
-  const HEAD = 46, ROW_D = 50, ROW_S = 44, ROW_U = 38, GAP = 14;
+  const HEAD = 46, ROW_D = 36, ROW_S = 44, ROW_M = 32, GAP = 14;
   const hDay = HEAD + AB_DAYS.length*ROW_D + 10;
-  const hSub = D.hasTable ? HEAD + 26 + subAgg.length*ROW_S + 10 : HEAD + 46;
-  const hStu = stuAgg.length ? HEAD + 26 + stuAgg.length*ROW_U + 10 : 0;
+  const hSub = D.hasTable ? HEAD + subStat.length*ROW_S + 10 : HEAD + 46;
+  const hMs = D.hasTable ? (msStu.length ? HEAD + msShow.length*ROW_M + (msStu.length > MS_MAX ? 26 : 0) + 10 : HEAD + 44) : 0;
   const top = AB_PAD + AB_BAN + 12 + AB_CHIP + 16;
-  const H = top + hDay + GAP + hSub + (hStu ? GAP + hStu : 0) + 22 + 26;
+  const H = top + hDay + GAP + hSub + (hMs ? GAP + hMs : 0) + 22 + 26;
   const g = K.make(W, H), { c, rr } = g;
 
   abBanner(K, g, `ภาพรวมขาด ลา ทั้งห้อง · ${hr.room}`, `ภาคเรียนที่ ${period.term} · เช็คชื่อ Homeroom ${D.records} ครั้ง · นักเรียน ${D.rows.length} คน`);
   abChips(K, g, AB_PAD + AB_BAN + 12, [
     ["ขาด (วัน)", tot.absent, "#FFE4EF", "#9D174D"], ["ลา (วัน)", tot.leave, "#FEF3D0", "#7A4F00"],
-    ["นักเรียนที่มีรายการ", `${nHit}/${D.rows.length}`, "#EDE9FE", "#5B21B6"]
+    D.hasTable ? ["เกินเกณฑ์ มส. (คน)", msStu.length, msStu.length ? "#FDE8E8" : "#E7F6EC", msStu.length ? "#B3261E" : "#166534"] : ["นักเรียนที่มีรายการ", `${nHit}/${D.rows.length}`, "#EDE9FE", "#5B21B6"]
   ]);
 
   // การ์ด 1: ตามวัน
   let y = top; abCard(g, AB_PAD, y, CW, hDay);
-  abSecTitle(K, g, X0, y+23, "ตามวัน → วิชาที่เรียนวันนั้น", "(จำนวนวัน)");
+  abSecTitle(K, g, X0, y+23, "ตามวัน", "(จำนวนวัน)");
   dayAgg.forEach((x, i)=>{
-    const y0 = y + HEAD + i*ROW_D;
+    const y0 = y + HEAD + i*ROW_D, cy = y0 + ROW_D/2;
     if(i){ c.strokeStyle = "#EEF1F8"; c.lineWidth = 1; c.beginPath(); c.moveTo(X0, y0-.5); c.lineTo(X0+IW, y0-.5); c.stroke(); }
-    c.textAlign = "left"; c.fillStyle = "#1F2A44"; c.font = F(700,15); c.fillText(x.d[2], X0, y0+17);
-    abStack(g, X0+96, y0+11, 250, 12, x.o, AB_ALL, maxD);
-    abCounts(K, g, X0+96+250+14, y0+17, x.o);
-    abTot(K, g, X0+IW-22, y0+17, x.n, x.n === maxD && x.n > 0);
-    c.textAlign = "left"; c.fillStyle = "#6B7690"; c.font = F(500,12.5);
-    c.fillText(ell(abSubPlain(D, x.d[0]) || "ไม่มีในตาราง", IW-10, F(500,12.5)), X0, y0+37);
+    c.textAlign = "left"; c.fillStyle = "#1F2A44"; c.font = F(700,15); c.fillText(x.d[2], X0, cy);
+    abStack(g, X0+96, cy-6, 250, 12, x.o, AB_ALL, maxD);
+    abCounts(K, g, X0+96+250+14, cy, x.o);
+    abTot(K, g, X0+IW-22, cy, x.n, x.n === maxD && x.n > 0);
   });
 
-  // การ์ด 2: ตามวิชา
+  // การ์ด 2: ตามวิชา เทียบเกณฑ์ มส. (เส้นประ)
   y += hDay + GAP; abCard(g, AB_PAD, y, CW, hSub);
-  abSecTitle(K, g, X0, y+23, "ตามวิชา · คาบที่ขาด / ลา", "(จำนวนคาบ · มาก→น้อย)");
-  const C1 = X0+480, C2 = X0+560, CT = X0+650;
-  const colHead = (yy)=>{ c.textAlign = "center"; c.fillStyle = "#7C879F"; c.font = F(700,12); c.fillText("ขาด", C1, yy); c.fillText("ลา", C2, yy); c.fillText("รวม", CT, yy); };
+  abSecTitle(K, g, X0, y+23, "ตามวิชา · เทียบเกณฑ์ มส.", "(แท่ง = คนที่ขาด+ลามากสุดในวิชา · เส้นประแดง = ลิมิต)");
   if(!D.hasTable){
-    c.textAlign = "left"; c.fillStyle = "#B3261E"; c.font = F(500,13.5); c.fillText("ยังไม่ได้จัดตารางเรียน — จัดตารางเรียนก่อน ระบบจึงจะคำนวณเป็นรายวิชาได้", X0, y+HEAD+10);
+    c.textAlign = "left"; c.fillStyle = "#B3261E"; c.font = F(500,13.5); c.fillText("ยังไม่ได้จัดตารางเรียน — จัดตารางเรียนก่อน ระบบจึงจะคำนวณเป็นรายวิชาและเกณฑ์ มส. ได้", X0, y+HEAD+10);
   }else{
-    colHead(y + HEAD + 8);
-    subAgg.forEach((x, i)=>{
-      const y0 = y + HEAD + 26 + i*ROW_S, cy = y0 + ROW_S/2;
+    subStat.forEach((x, i)=>{
+      const y0 = y + HEAD + i*ROW_S, cy = y0 + ROW_S/2;
       if(i){ c.strokeStyle = "#EEF1F8"; c.lineWidth = 1; c.beginPath(); c.moveTo(X0, y0-.5); c.lineTo(X0+IW, y0-.5); c.stroke(); }
       c.textAlign = "left"; c.fillStyle = "#1F2A44"; c.font = F(700,14); c.fillText(ell(x.s.name, 246, F(700,14)), X0, y0+15);
-      const sch = Object.keys(x.s.perDay).sort().map(d=> AB_DAYS.find(a=> a[0] === Number(d))[1] + (x.s.perDay[d] > 1 ? "×" + x.s.perDay[d] : "")).join(" ");
-      c.fillStyle = "#7C879F"; c.font = F(500,11.5); c.fillText(ell(`เรียน ${sch} · ${x.s.week} คาบ/สัปดาห์`, 246, F(500,11.5)), X0, y0+32);
-      abStack(g, X0+256, cy-6, 170, 12, x.o, AB_ALL, maxS);
-      abNum(K, g, C1, cy, x.o.absent, "absent"); abNum(K, g, C2, cy, x.o.leave, "leave");
-      abTot(K, g, CT, cy, x.n, false);
+      c.fillStyle = "#7C879F"; c.font = F(500,11.5); c.fillText(ell(`${x.s.week} คาบ/สัปดาห์ · ลิมิต ${x.lim} คาบ`, 246, F(500,11.5)), X0, y0+32);
+      abLimBar(g, X0+256, cy-6, 280, 12, x.worst ? x.worst.u : null, AB_ALL, maxV, x.lim);
+      c.textAlign = "center"; c.fillStyle = x.over ? "#B3261E" : "#1F2A44"; c.font = F(700,15); c.fillText(`${x.top}/${x.lim}`, X0+574, cy);
+      abMsPill(K, g, X0+IW-42, cy, x.over ? "over" : "ok", x.over ? `เกิน ${x.over} คน` : "ปกติ");
     });
   }
 
-  // การ์ด 3: นักเรียนมากสุด
-  if(stuAgg.length){
-    y += hSub + GAP; abCard(g, AB_PAD, y, CW, hStu);
-    abSecTitle(K, g, X0, y+23, "นักเรียนที่ขาด+ลา มากสุด 5 อันดับ", "(จำนวนวัน)");
-    colHead(y + HEAD + 8);
-    stuAgg.forEach((x, i)=>{
-      const y0 = y + HEAD + 26 + i*ROW_U, cy = y0 + ROW_U/2;
-      if(i){ c.strokeStyle = "#EEF1F8"; c.lineWidth = 1; c.beginPath(); c.moveTo(X0, y0-.5); c.lineTo(X0+IW, y0-.5); c.stroke(); }
-      c.fillStyle = i === 0 ? "#E11D74" : "#E6EBF8"; c.beginPath(); c.arc(X0+11, cy, 11, 0, 7); c.fill();
-      c.textAlign = "center"; c.fillStyle = i === 0 ? "#fff" : "#2B3A67"; c.font = F(700,12); c.fillText(String(i+1), X0+11, cy+.5);
-      c.textAlign = "left"; c.fillStyle = "#1F2A44"; c.font = F(600,14); c.fillText(ell(`${hrLabel(x.r.st)} · เลขที่ ${x.r.st.no}`, 226, F(600,14)), X0+30, cy);
-      abStack(g, X0+256, cy-6, 170, 12, x.o, AB_ALL, maxU);
-      abNum(K, g, C1, cy, x.o.absent, "absent"); abNum(K, g, C2, cy, x.o.leave, "leave");
-      abTot(K, g, CT, cy, x.n, false);
-    });
+  // การ์ด 3: เฉพาะคนที่เกินเกณฑ์แล้ว
+  if(hMs){
+    y += hSub + GAP; abCard(g, AB_PAD, y, CW, hMs);
+    abSecTitle(K, g, X0, y+23, "เกินเกณฑ์ มส. แล้ว", msStu.length ? `(${msStu.length} คน · ขาด+ลา เกินลิมิตของวิชานั้น)` : "");
+    if(!msStu.length){
+      c.textAlign = "center"; c.fillStyle = "#1B8A43"; c.font = F(700,16); c.fillText("🎉 ยังไม่มีใครเกินลิมิต มส. ในวิชาใดเลย", W/2, y + HEAD + 12);
+    }else{
+      msShow.forEach((x, i)=>{
+        const y0 = y + HEAD + i*ROW_M, cy = y0 + ROW_M/2;
+        if(i){ c.strokeStyle = "#EEF1F8"; c.lineWidth = 1; c.beginPath(); c.moveTo(X0, y0-.5); c.lineTo(X0+IW, y0-.5); c.stroke(); }
+        c.textAlign = "left"; c.fillStyle = "#1F2A44"; c.font = F(600,14); c.fillText(ell(`${x.r.st.no}. ${hrLabel(x.r.st)}`, 236, F(600,14)), X0, cy);
+        const t = x.over.map(o=> `${o.s.name} ${o.m.used}/${o.m.lim}`).join(" · ");
+        c.fillStyle = "#B3261E"; c.font = F(700,12.5); c.fillText(ell(t, IW - 250, F(700,12.5)), X0+250, cy);
+      });
+      if(msStu.length > MS_MAX){ c.textAlign = "left"; c.fillStyle = "#7C879F"; c.font = F(500,12.5); c.fillText(`…และอีก ${msStu.length - MS_MAX} คน (ดูรายคนในหน้าถัดไป)`, X0, y + HEAD + msShow.length*ROW_M + 14); }
+    }
   }
-  abFooter(K, g, H - 22, D.hasTable ? "คาบที่ขาด = จำนวนครั้งที่ขาดวันนั้น × จำนวนคาบของวิชานั้นในวันนั้นตามตารางเรียน" : "");
+  abFooter(K, g, H - 22, D.hasTable ? abLimNote(D) : "");
   return g.cv;
 }
 
@@ -5672,12 +5916,13 @@ async function drawHrStudentCanvas(key){
   const tot = { absent:0, leave:0, late:0 }; Object.values(r.days).forEach(x=> AB_ALL.forEach(k=> tot[k] += x[k]));
   const all = abSumAll(tot), none = !r.list.length;
   const dayRows = AB_DAYS.map(d=>({ d, o:r.days[d[0]] || {}, n:abSumAll(r.days[d[0]]) }));
-  const subRows = D.subjects.map(s=>({ s, u:r.subs[s.id] })).filter(x=> x.u).map(x=> ({ ...x, n:abSumAll(x.u) }))
-    .sort((a, b)=> b.n - a.n || a.s.name.localeCompare(b.s.name, "th"));
+  const MS_ORD = { over:0, warn:1, ok:2 };
+  const subRows = D.subjects.map(s=>({ s, u:r.subs[s.id], ms:abMs(s, r.subs[s.id]) })).filter(x=> x.u && x.ms.used > 0).map(x=> ({ ...x, n:abSumAll(x.u) }))
+    .sort((a, b)=> MS_ORD[a.ms.st] - MS_ORD[b.ms.st] || b.ms.used - a.ms.used || a.s.name.localeCompare(b.s.name, "th"));
   const evs = r.list.slice().sort((a, b)=> a.date < b.date ? 1 : -1);
   const evShow = evs.slice(0, 12);
-  const maxD = Math.max(1, ...dayRows.map(x=> x.n)), maxS = Math.max(1, ...subRows.map(x=> x.n));
-  const why = u => u.parts.map(p=> `${AB_DAYS.find(a=> a[0] === p.d)[1]} ${abSumAll(p.x)} ครั้ง${p.per > 1 ? ` × ${p.per} คาบ` : ""}`).join(" + ");
+  const maxD = Math.max(1, ...dayRows.map(x=> x.n));
+  const maxS = Math.max(1, ...D.subjects.map(s=> abLimit(s)), ...subRows.map(x=> x.ms.used)) * 1.08;
 
   const HEAD = 46, ROW_D = 50, ROW_S = 44, ROW_E = 30, GAP = 14;
   const hDay = HEAD + dayRows.length*ROW_D + 10;
@@ -5717,21 +5962,20 @@ async function drawHrStudentCanvas(key){
   // ตามวิชา
   if(hSub){
     y += hDay + GAP; abCard(g, AB_PAD, y, CW, hSub);
-    abSecTitle(K, g, X0, y+23, "ตามวิชา · คาบที่พลาด", "(มาก→น้อย)");
+    abSecTitle(K, g, X0, y+23, "ตามวิชา · เทียบเกณฑ์ มส.", "(ขาด+ลา · เส้นประแดง = ลิมิต)");
     if(!D.hasTable){
       c.textAlign = "left"; c.fillStyle = "#B3261E"; c.font = F(500,13.5); c.fillText("ยังไม่ได้จัดตารางเรียน จึงยังแยกเป็นรายวิชาไม่ได้", X0, y+HEAD+8);
     }else{
-      const C1 = X0+440, C2 = X0+510, CT = X0+600;
       c.textAlign = "center"; c.fillStyle = "#7C879F"; c.font = F(700,12); const hy = y + HEAD + 8;
-      c.fillText("ขาด", C1, hy); c.fillText("ลา", C2, hy); c.fillText("รวม", CT, hy);
+      c.fillText("ใช้/ลิมิต", X0+520, hy); c.fillText("สถานะ", X0+IW-44, hy);
       subRows.forEach((x, i)=>{
-        const y0 = y + HEAD + 26 + i*ROW_S, cy = y0 + ROW_S/2;
+        const y0 = y + HEAD + 26 + i*ROW_S, cy = y0 + ROW_S/2, lim = abLimit(x.s), over = x.ms.st === "over";
         if(i){ c.strokeStyle = "#EEF1F8"; c.lineWidth = 1; c.beginPath(); c.moveTo(X0, y0-.5); c.lineTo(X0+IW, y0-.5); c.stroke(); }
         c.textAlign = "left"; c.fillStyle = "#1F2A44"; c.font = F(700,14); c.fillText(ell(x.s.name, 226, F(700,14)), X0, y0+15);
-        c.fillStyle = "#7C879F"; c.font = F(500,11.5); c.fillText(ell(why(x.u), 226, F(500,11.5)), X0, y0+32);
-        abStack(g, X0+236, cy-6, 140, 12, x.u, AB_ALL, maxS);
-        abNum(K, g, C1, cy, x.u.absent, "absent"); abNum(K, g, C2, cy, x.u.leave, "leave");
-        abTot(K, g, CT, cy, x.n, false);
+        c.fillStyle = "#7C879F"; c.font = F(500,11.5); c.fillText(ell(`ขาด ${x.u.absent || 0} · ลา ${x.u.leave || 0} · ${x.s.week} คาบ/สัปดาห์`, 226, F(500,11.5)), X0, y0+32);
+        abLimBar(g, X0+236, cy-6, 230, 12, x.u, AB_ALL, maxS, lim);
+        c.textAlign = "center"; c.fillStyle = over ? "#B3261E" : "#1F2A44"; c.font = F(700,15); c.fillText(`${x.ms.used}/${lim}`, X0+520, cy);
+        abMsPill(K, g, X0+IW-44, cy, x.ms.st, over ? "ติด มส." : `เหลือ ${x.ms.left}`);
       });
     }
   }
@@ -5750,7 +5994,7 @@ async function drawHrStudentCanvas(key){
       c.textAlign = "center"; c.fillStyle = AB_TXT[ev.kind]; c.font = F(700,12); c.fillText(lbl, px+pw/2, cy+.5);
     });
   }
-  abFooter(K, g, H - 22, D.hasTable ? "คาบที่พลาด = จำนวนครั้งที่ขาดวันนั้น × จำนวนคาบของวิชานั้นในวันนั้นตามตารางเรียน" : "");
+  abFooter(K, g, H - 22, D.hasTable ? abLimNote(D) : "");
   return g.cv;
 }
 
@@ -5876,9 +6120,9 @@ async function hraStudentsZip(){
 function hraPdfOptions(){
   openSheet({ title:"สรุป PDF ขาด ลา", who:`${esc(hr.room)} · ภาคเรียนที่ ${esc(period.term)}`,
     body:`<div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px; font-size:14.5px;">
-      <label style="display:flex; gap:10px; align-items:flex-start;"><input type="checkbox" id="pdfOv" checked style="margin-top:4px;"><span><b>ภาพรวมทั้งห้อง</b><br><small style="color:var(--ink-soft);">ตามวัน · ตามวิชา (ขาด/ลา) · นักเรียนมากสุด 5 อันดับ</small></span></label>
-      <label style="display:flex; gap:10px; align-items:flex-start;"><input type="checkbox" id="pdfSub" checked style="margin-top:4px;"><span><b>ตารางทั้งห้องแยกตามวิชา</b><br><small style="color:var(--ink-soft);">หน้า “ขาด” และหน้า “ลา” — นักเรียนทุกคน × ทุกวิชา</small></span></label>
-      <label style="display:flex; gap:10px; align-items:flex-start;"><input type="checkbox" id="pdfStu" checked style="margin-top:4px;"><span><b>รายคน (หน้าละ 1 คน)</b><br><small style="color:var(--ink-soft);">ขาด ลา แต่ละวัน แต่ละวิชา และรายการล่าสุด</small></span></label>
+      <label style="display:flex; gap:10px; align-items:flex-start;"><input type="checkbox" id="pdfOv" checked style="margin-top:4px;"><span><b>ภาพรวมทั้งห้อง</b><br><small style="color:var(--ink-soft);">ตามวัน · ตามวิชาเทียบเกณฑ์ มส. (เส้นประ) · คนที่เกินเกณฑ์แล้ว</small></span></label>
+      <label style="display:flex; gap:10px; align-items:flex-start;"><input type="checkbox" id="pdfSub" checked style="margin-top:4px;"><span><b>ตารางทั้งห้องแยกตามวิชา</b><br><small style="color:var(--ink-soft);">หน้า “ขาด+ลา” (กรอบ/ป้าย มส. + แถวลิมิต) · หน้า “ขาด” · หน้า “ลา” — นักเรียนทุกคน × ทุกวิชา</small></span></label>
+      <label style="display:flex; gap:10px; align-items:flex-start;"><input type="checkbox" id="pdfStu" checked style="margin-top:4px;"><span><b>รายคน (หน้าละ 1 คน)</b><br><small style="color:var(--ink-soft);">ขาด ลา แต่ละวัน · แต่ละวิชาเทียบเกณฑ์ มส. · รายการล่าสุด</small></span></label>
       <label style="display:flex; gap:10px; align-items:flex-start; margin-left:28px;"><input type="checkbox" id="pdfAll" checked style="margin-top:4px;"><span>รวมคนที่ไม่เคยขาด ลา ด้วย <small style="color:var(--ink-soft);">(ปิดเพื่อให้ไฟล์สั้นลง)</small></span></label>
     </div>`,
     actions:[{ text:"ยกเลิก", cls:"btn-outline" }, { text:"📄 สร้าง PDF", cls:"btn-primary", fn: ()=>{
@@ -5889,7 +6133,7 @@ async function hraMakePdf(opt){
   const D = hraNoLate(hra.data || hraCompute()), jobs = [];
   if(opt.overview) jobs.push(()=> drawHrOverviewCanvas());
   if(opt.subjects){
-    if(D.hasTable){ ["ab", "lv"].forEach(m=>{ const L = hraMatrix(D, m, "sub"); if(L.rows.some(x=> x.total > 0)) jobs.push(()=> drawHrAbsentCanvas({ mode:m, view:"sub", L })); }); }
+    if(D.hasTable){ ["al", "ab", "lv"].forEach(m=>{ const L = hraMatrix(D, m, "sub"); if(L.rows.some(x=> x.total > 0)) jobs.push(()=> drawHrAbsentCanvas({ mode:m, view:"sub", L })); }); }
     else{ const L = hraMatrix(D, "al", "day"); if(L.rows.some(x=> x.total > 0)) jobs.push(()=> drawHrAbsentCanvas({ mode:"al", view:"day", L })); }
   }
   if(opt.students){
@@ -5911,9 +6155,9 @@ function hraMenu(){
   if(!hra.last){ toast("ยังไม่มีข้อมูลให้สร้างรูป"); return; }
   const items = [
     ["table", "🖼️", "รูปตารางที่เห็นอยู่", "ตามโหมด/มุมมองที่เลือกบนจอ · คัดลอกหรือบันทึกรูป"],
-    ["overview", "🏫", "รูปภาพรวมทั้งห้อง", "ตามวัน · ตามวิชา (ขาด/ลา) · มากสุด 5 อันดับ"],
+    ["overview", "🏫", "รูปภาพรวมทั้งห้อง", "ตามวัน · ตามวิชาเทียบเกณฑ์ มส. · คนที่เกินเกณฑ์แล้ว"],
     ["zip", "🗂️", "รูปรายคนทั้งห้อง (แยกไฟล์ ZIP)", "1 คน = 1 รูป ตั้งชื่อไฟล์ตามเลขที่และชื่อ"],
-    ["pdf", "📄", "สรุปรวมเป็น PDF", "ภาพรวม + ตารางรายวิชา + รายคน ในไฟล์เดียว"]
+    ["pdf", "📄", "สรุปรวมเป็น PDF", "ภาพรวม + ตารางรายวิชา (มี มส.) + รายคน ในไฟล์เดียว"]
   ];
   openSheet({ title:"รูป / PDF สรุปขาด ลา", who:`${esc(hr.room)} · ภาคเรียนที่ ${esc(period.term)}`,
     body:`<div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">${items.map(x=> `<button type="button" class="btn btn-outline" data-hm="${x[0]}" style="text-align:left; height:auto; padding:11px 14px; line-height:1.35;"><b>${x[1]} ${x[2]}</b><small style="display:block; font-weight:400; color:var(--ink-soft);">${x[3]}</small></button>`).join("")}</div>`,
@@ -5940,6 +6184,7 @@ qs("#hraSort")?.addEventListener("click", ()=>{ hra.sort = (hra.sort === "no" ||
 qs("#view-hr-absent")?.addEventListener("click", e=>{
   if(e.target.closest("#hraGoTable")){ openHrTable(); return; }
   if(e.target.closest("#hraDayDesc")){ hra.dayDesc = !hra.dayDesc; renderHrAbsent(); return; }
+  if(e.target.closest("#hraMsMore")){ hra.msAll = !hra.msAll; renderHrAbsent(); return; }
   const th = e.target.closest("th.ab-col");
   if(th){ hra.sortCol = (String(hra.sortCol) === th.dataset.c) ? null : th.dataset.c; renderHrAbsent(); return; }
   const tr = e.target.closest(".ab-row");
