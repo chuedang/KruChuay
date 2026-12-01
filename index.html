@@ -10,7 +10,7 @@
 /* โหมดหน้าจอ: pc / mobile (จำค่าที่เลือกไว้ ถ้ายังไม่เคยเลือกจะเดาจากความกว้างจอ) — ตั้งก่อนวาดหน้าเพื่อกันภาพกระพริบ */
 (function(){var m="mobile";try{var s=localStorage.getItem("kc_mode");m=(s==="pc"||s==="mobile")?s:(window.innerWidth>=900?"pc":"mobile");}catch(e){}document.documentElement.classList.add("mode-"+m);})();
 </script>
-<link rel="stylesheet" href="StyleKruChauy.css?v=63">
+<link rel="stylesheet" href="StyleKruChauy.css?v=67">
 <link rel="stylesheet" href="FixboyChat.css?v=2">
 <script>try{var T={light:"#d7defc",cream:"#efe3c4",dark:"#121624",black:"#000000",fantasy:"#2a74d6"};var t=localStorage.getItem("kc_theme");if(!T[t])t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.setAttribute("content",T[t]);}catch(e){}</script>
 </head>
@@ -78,7 +78,7 @@
     <div class="card">
       <div class="field"><label>ห้อง / ชั้นปี</label><select id="attendRoom" class="room-select"></select></div>
       <div class="field"><label>วิชา</label><select id="attendSubject" class="subject-select"><option value="">เลือกห้องก่อน</option></select></div>
-      <div class="field"><label>วันที่</label><input id="attendDate" type="date"></div>
+      <div class="field"><label>วันที่</label><div class="date-disp"><input id="attendDate" type="date"><span class="dd-text" id="attendDateText"></span></div></div>
     </div>
     <button id="attendStartBtn" class="btn btn-primary">เริ่มเช็คชื่อ</button>
     <button id="attendReportBtn" class="btn btn-outline btn-block" style="margin-top:12px;">📅 ดูสรุปการมาเรียน</button>
@@ -109,7 +109,7 @@
     <div class="card">
       <div class="field"><label>ห้อง / ชั้นปี</label><select id="repRoom" class="room-select"></select></div>
       <div class="field"><label>วิชา</label><select id="repSubject" class="subject-select"><option value="">เลือกห้องก่อน</option></select></div>
-      <div class="field"><label id="repStartLbl">ตั้งแต่วันที่ (วันสอน A)</label><input id="repStart" type="date"></div>
+      <div class="field"><label id="repStartLbl">ตั้งแต่วันที่ (วันสอน A)</label><div class="date-disp"><input id="repStart" type="date"><span class="dd-text" id="repStartText"></span></div></div>
       <div class="field" id="repHoursField"><label>สอนกี่คาบต่อสัปดาห์ (ใช้คำนวณ มส.)</label><input id="repHoursWeek" type="number" inputmode="numeric" min="1" max="40" step="1" placeholder="ไม่บังคับ — เว้นว่างได้ถ้าไม่ต้องการเช็ค มส."></div>
       <div id="repSourceNote" class="gen-preview" style="display:none;"></div>
       <div id="repCalcBox" style="display:none;">
@@ -120,8 +120,8 @@
             <button type="button" data-n="3">3 คาบ (ABC)</button>
           </div>
         </div>
-        <div class="field" id="repFieldB"><label>วันสอนครั้งที่ 2 (B)</label><input id="repDateB" type="date"></div>
-        <div class="field" id="repFieldC"><label>วันสอนครั้งที่ 3 (C)</label><input id="repDateC" type="date"></div>
+        <div class="field" id="repFieldB"><label>วันสอนครั้งที่ 2 (B)</label><div class="date-disp"><input id="repDateB" type="date"><span class="dd-text" id="repDateBText"></span></div></div>
+        <div class="field" id="repFieldC"><label>วันสอนครั้งที่ 3 (C)</label><div class="date-disp"><input id="repDateC" type="date"><span class="dd-text" id="repDateCText"></span></div></div>
       </div>
     </div>
     <button id="repStartBtn" class="btn btn-primary">ดูสรุปการมาเรียน</button>
@@ -253,7 +253,7 @@
     <div class="card">
       <div class="field"><label>ห้อง / ชั้นปี</label><select id="teachRoom" class="room-select"></select></div>
       <div class="field"><label>วิชา</label><select id="teachSubject" class="subject-select"><option value="">เลือกห้องก่อน</option></select></div>
-      <div class="field"><label>วันที่</label><input id="teachDate" type="date"></div>
+      <div class="field"><label>วันที่</label><div class="date-disp"><input id="teachDate" type="date"><span class="dd-text" id="teachDateText"></span></div></div>
       <div class="field"><label>ข้อสังเกต</label><textarea id="teachObs"></textarea></div>
       <div class="field"><label>แนวทางแก้ไข</label><textarea id="teachSolution"></textarea></div>
       <div class="field"><label>ผลการพัฒนา</label><textarea id="teachDev"></textarea></div>
@@ -582,9 +582,9 @@
           <button type="button" data-n="3">3 คาบ (ABC)</button>
         </div>
       </div>
-      <div class="field"><label>วันสอนครั้งที่ 1 (A)</label><input id="genDateA" type="date"></div>
-      <div class="field" id="genFieldB"><label>วันสอนครั้งที่ 2 (B)</label><input id="genDateB" type="date"></div>
-      <div class="field" id="genFieldC"><label>วันสอนครั้งที่ 3 (C)</label><input id="genDateC" type="date"></div>
+      <div class="field"><label>วันสอนครั้งที่ 1 (A)</label><div class="date-disp"><input id="genDateA" type="date"><span class="dd-text" id="genDateAText"></span></div></div>
+      <div class="field" id="genFieldB"><label>วันสอนครั้งที่ 2 (B)</label><div class="date-disp"><input id="genDateB" type="date"><span class="dd-text" id="genDateBText"></span></div></div>
+      <div class="field" id="genFieldC"><label>วันสอนครั้งที่ 3 (C)</label><div class="date-disp"><input id="genDateC" type="date"><span class="dd-text" id="genDateCText"></span></div></div>
       <p class="hint" id="genHint"></p>
       <p class="hint warn" id="genWarn" style="display:none;"></p>
       <div class="modal-actions">
@@ -598,7 +598,7 @@
   <div class="modal-backdrop" id="modalAssignment">
     <div class="modal-sheet">
       <h3>ตั้งค่าหัวคะแนน · <span id="actDateLabel"></span></h3>
-      <div class="field"><label>วันที่ (แก้ไขได้ เช่น เลื่อนเพราะวันหยุด)</label><input id="actDateInput" type="date"></div>
+      <div class="field"><label>วันที่ (แก้ไขได้ เช่น เลื่อนเพราะวันหยุด)</label><div class="date-disp"><input id="actDateInput" type="date"><span class="dd-text" id="actDateInputText"></span></div></div>
       <div class="field"><label>ชื่องาน (ไม่ใส่ก็ได้)</label><input id="actName"></div>
       <div class="field"><label>คำอธิบายงาน (ไม่ใส่ก็ได้)</label><textarea id="actDesc"></textarea></div>
       <div class="field extra-field">
@@ -764,7 +764,7 @@
     </div>
   </div>
 </div>
-<script src="ScriptKruChauy.js?v=79"></script>
+<script src="ScriptKruChauy.js?v=87"></script>
 <script src="tool.js?v=42"></script>
 <script src="Khosob.js?v=2"></script>
 <script src="FixboyChat.js?v=2"></script>
