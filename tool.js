@@ -9088,7 +9088,7 @@ html.mode-pc .wb-stage{height:72vh; height:72dvh;}
 .wb-fab{display:none;}
 .wb-root.full{position:fixed; inset:0; z-index:250; margin:0; gap:0; padding:0; background:#0d1020; overscroll-behavior:contain;}
 .wb-root.full .wb-stage{position:absolute; inset:0; height:auto; min-height:0; max-height:none; border-radius:0; border:none; box-shadow:none;}
-.wb-root.full .wb-fab{display:flex; position:absolute; z-index:5; left:max(14px,env(safe-area-inset-left)); top:max(14px,env(safe-area-inset-top)); width:54px; height:54px; padding:0; border-radius:50%; border:none; align-items:center; justify-content:center; font-size:24px; line-height:1; background:var(--c-main); color:#fff; box-shadow:0 10px 24px -8px rgba(0,0,0,.55), 0 0 0 3px rgba(255,255,255,.9); cursor:pointer; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; transition:transform .15s;}
+.wb-root.full .wb-fab{display:flex; position:absolute; z-index:5; right:max(14px,env(safe-area-inset-right)); top:max(14px,env(safe-area-inset-top)); width:54px; height:54px; padding:0; border-radius:50%; border:none; align-items:center; justify-content:center; font-size:24px; line-height:1; background:var(--c-main); color:#fff; box-shadow:0 10px 24px -8px rgba(0,0,0,.55), 0 0 0 3px rgba(255,255,255,.9); cursor:pointer; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; transition:transform .15s;}
 .wb-root.full .wb-fab:active{transform:scale(.92);}
 .wb-fab i{position:absolute; right:2px; bottom:2px; width:16px; height:16px; border-radius:50%; border:2.5px solid #fff; box-sizing:border-box; box-shadow:0 0 0 1px rgba(0,0,0,.25);}
 .wb-root.full .wb-panel{position:absolute; z-index:4; width:min(620px, calc(100vw - 16px)); max-height:calc(100vh - 16px); max-height:calc(100dvh - 16px); overflow:auto; padding:2px; visibility:hidden; opacity:0; transform:scale(.35); pointer-events:none; transition:transform .2s cubic-bezier(.2,1.25,.4,1), opacity .15s, visibility 0s linear .2s;}
@@ -10499,6 +10499,7 @@ function wbFull(on){
   document.documentElement.classList.toggle("wb-lock", on);
   WB.open = false; el.panel.classList.remove("open");
   el.panel.style.left = el.panel.style.top = "";
+  el.fab.style.left = el.fab.style.top = "";          // เข้าเต็มจอทุกครั้ง → ปุ่มกลับไปเริ่มที่มุมขวาบน
   el.full.innerHTML = on ? "✕<span>ออก</span>" : "⛶<span>เต็มจอ</span>";
   if(on){
     const rq = WB.root.requestFullscreen || WB.root.webkitRequestFullscreen;   // ไอแพด/คอมที่รองรับ → ซ่อนแถบเบราว์เซอร์ด้วย (ไม่รองรับก็ใช้แบบเต็มหน้าเว็บ)
