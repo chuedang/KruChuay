@@ -2877,7 +2877,7 @@ function plBuild(grade){
     const g = s.g[grade], extra = s.k === "extra";
     if(!g){ if(!extra) none.push(s.c); return; }
     secs.push({
-      extra, grade, content:((PLAN_CONTENT[s.c] || {})[grade]) || [], note:g.n || "",
+      extra, grade, content:((PLAN_CONTENT[s.c] || {})[grade]) || [], note:g.n || "", std:s.c, strand:s.s,
       title: extra ? `เพิ่มเติม · สาระ${s.c}` : `${s.c} · สาระ${s.s}`,
       desc: s.d,
       items: g.i.map((text,i)=>({ key:`${s.k}|${s.c}|${i}`, code: extra ? `${grade}/${plNum(i+1)}` : `${s.c} ${grade}/${plNum(i+1)}`, text, grade }))
@@ -3723,7 +3723,7 @@ function stInfo(){
   return {
     school: T(ST.v.school ?? v.school ?? PF_SCHOOL0), subj: pfSubject(), code: T(v.code), grade: pdAr(PL.grade || ""),
     term: T(v.term), year: T(v.year), teacher: T(v.teacher ?? PF_TEACHER),
-    hpw: stTimeNum(ST.v.hpw), ppt: Math.max(2, Math.round(stTimeNum(ST.v.ppt)) || 18),
+    hpw: stTimeNum(ST.v.hpw), credit: T(ST.v.credit), ppt: Math.max(2, Math.round(stTimeNum(ST.v.ppt)) || 18),
     termMode: ST.v.termMode || (v.term === "๑" || v.term === "1" ? "t1" : v.term === "๒" || v.term === "2" ? "t2" : "both"),
     units: T(ST.v.units), note: T(ST.v.note), orient: ST.v.orient || "portrait"
   };
@@ -3748,7 +3748,7 @@ function stPrompt(){
   L.push(`- ภาคเรียนที่ต้องเขียน: ${C.nt === 2 ? "ทั้ง ภาคเรียนที่ 1 และ ภาคเรียนที่ 2" : "ภาคเรียนที่ " + C.terms[0] + " เท่านั้น"}`);
   L.push(`- ${I.ppt} แผนการสอนต่อ ๑ ภาคเรียน (๑ แผน = ๑ สัปดาห์${I.hpw ? " = " + stNz(I.hpw) + " ชั่วโมง" : ""})`);
   if(I.units) { L.push("- หน่วย/เรื่องที่ครูต้องการ (เรียงตามลำดับที่สอน):"); I.units.split(/\r?\n/).filter(x => x.trim()).forEach(x => L.push("  " + x.trim())); }
-  if(I.note) L.push(`- หมายเหตุจากครู (เช่น สัดส่วนคะแนน): ${I.note}`);
+  if(I.note) L.push(`- หมายเหตุจากครู: ${I.note}`);
   L.push("");
   L.push("## ตัวชี้วัดที่ครูเลือก (ใช้รหัสและถ้อยคำตามต้นฉบับ ห้ามแต่งเพิ่ม)");
   L.push(picked.length ? plText() : "[ครูยังไม่ได้เลือกตัวชี้วัด — ให้ขอจากครู ห้ามแต่งขึ้นเอง]");
@@ -3769,9 +3769,9 @@ function stPrompt(){
   L.push("");
   L.push("# รูปแบบคำตอบ (ทำตามอย่างเคร่งครัด)");
   L.push("- ส่งเป็น code block เดียว (เปิดด้วย ```text ปิดด้วย ```) ห้ามมีข้อความอื่นนอก code block ไม่ใช้ Markdown ตกแต่ง ไม่ต้องมีหัวตาราง ไม่ต้องมีเส้นคั่น ---");
-  L.push("- แถวหัวกลุ่ม เขียนเฉพาะช่องแรก แล้วตามด้วย | ว่างอีก ๕ ช่อง ใช้ ๒ ระดับ: แถว “ภาคเรียนที่ N” และแถว “หน่วยการเรียนรู้ที่ N เรื่อง ชื่อเรื่อง” ตัวอย่าง:  หน่วยการเรียนรู้ที่ 1 เรื่อง การแยกตัวประกอบ | | | | |");
-  L.push("- แถวแผน ๖ ช่อง คั่นด้วย | ตามลำดับนี้เท่านั้น:");
-  L.push("  ลำดับแผน (เลข 1–" + I.ppt + " เริ่มใหม่ทุกภาคเรียน) | ชื่อแผน | สาระการเรียนรู้ (หัวข้อย่อย คั่นด้วย <br>) | ตัวชี้วัด (เฉพาะรหัส เช่น ค 1.1 ม.2/1 คั่นด้วยจุลภาค) | เวลา (เว้นว่างไว้ ระบบคำนวณให้เอง) | น้ำหนักคะแนน (ใส่ตัวเลขเฉพาะที่ครูกำหนดในหมายเหตุ ถ้าไม่ระบุให้เว้นว่าง)");
+  L.push("- แถวหัวกลุ่ม เขียนเฉพาะช่องแรก แล้วตามด้วย | ว่างอีก ๔ ช่อง ใช้ ๒ ระดับ: แถว “ภาคเรียนที่ N” และแถว “หน่วยการเรียนรู้ที่ N เรื่อง ชื่อเรื่อง” ตัวอย่าง:  หน่วยการเรียนรู้ที่ 1 เรื่อง การแยกตัวประกอบ | | | |");
+  L.push("- แถวแผน ๕ ช่อง คั่นด้วย | ตามลำดับนี้เท่านั้น:");
+  L.push("  สัปดาห์ที่ (เลข 1–" + I.ppt + " เริ่มใหม่ทุกภาคเรียน) | ชื่อแผน | สาระการเรียนรู้ (หัวข้อย่อย คั่นด้วย <br>) | ตัวชี้วัด (เฉพาะรหัส เช่น ค 1.1 ม.2/1 คั่นด้วยจุลภาค) | เวลา (เว้นว่างไว้ ระบบคำนวณให้เอง)");
   L.push("- เรียงลำดับ: " + (C.nt === 2 ? "ภาคเรียนที่ 1 (หน่วยที่ 1 → หน่วยที่ 2) แล้วตามด้วย ภาคเรียนที่ 2 (หน่วยที่ 1 → หน่วยที่ 2)" : "หน่วยที่ 1 → หน่วยที่ 2"));
   L.push("- ใช้เลขอารบิกทั้งหมด สูตรและสมการใส่ใน $...$ เช่น $x^{2} + 1$ ห้ามใช้เครื่องหมาย | ภายในช่อง");
   L.push(`- ครบทุกภาคเรียนที่ระบุ ภาคเรียนละ ${I.ppt} แผน ไม่ขาดไม่เกิน`);
@@ -3789,9 +3789,9 @@ function stParse(t){
     if(!line.includes("|")) return;
     let c = line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(x => x.trim());
     if(c.every(x => /^[\s:\-–—]*$/.test(x))) return;                        // เส้นคั่น |---|---|
-    if(/ลำดับ/.test(c[0]) || (/ชื่อหน่วย|ชื่อแผน/.test(c[1] || "") && !/\d/.test(c[0]))) return; // หัวตาราง
-    while(c.length < 6) c.push("");
-    if(c.length > 6) c = c.slice(0, 5).concat([c.slice(5).join(" ")]);
+    if(/ลำดับ|สัปดาห์ที่/.test(c[0]) && !/\d/.test(c[0].replace(/สัปดาห์ที่/g,"")) || (/ชื่อหน่วย|ชื่อแผน/.test(c[1] || "") && !/\d/.test(c[0]))) return; // หัวตาราง
+    while(c.length < 5) c.push("");
+    if(c.length > 5) c = c.slice(0, 4).concat([c.slice(4).filter(Boolean).join(" ")]);   // ช่องที่ ๖ (น้ำหนักคะแนน จากคำตอบเก่า) ไม่ใช้แล้ว
     rows.push(c.map(x => x.replace(/\*\*/g, "")));
   });
   return { rows, chk: chk.join("\n") };
@@ -3800,24 +3800,24 @@ function stParse(t){
 function stTableHtml(rows, btn){
   const I = stInfo(), hpw = I.hpw, X = btn ? 1 : 0;
   const isG = r => r.slice(1).every(x => !x);
-  const th = ["ลำดับ", "หน่วยการเรียนรู้ / แผน", "สาระการเรียนรู้", "ตัวชี้วัด", "เวลา<br>(ชั่วโมง)", "น้ำหนัก<br>คะแนน"].concat(btn ? ["สร้างแผน"] : []);
-  const wd = btn ? [6, 21, 27, 15, 9, 10, 12] : [7, 24, 31, 16, 10, 12];
+  const th = ["สัปดาห์ที่", "หน่วยการเรียนรู้ / แผน", "สาระการเรียนรู้", "ตัวชี้วัด", "เวลา<br>(ชั่วโมง)"].concat(btn ? ["สร้างแผน"] : []);
+  const wd = btn ? [8, 24, 32, 16, 10, 10] : [9, 27, 35, 17, 12];
   let h = `<table class="dt st"><thead><tr>${th.map((x, i) => `<th style="width:${wd[i]}%">${x}</th>`).join("")}</tr></thead><tbody>`;
-  let cur = { t: 0, s: 0, n: 0 }, all = { t: 0, s: 0 }, terms = 0;
+  let cur = { t: 0, n: 0 }, all = { t: 0 }, terms = 0;
   const ex = X ? "<td></td>" : "";
-  const sub = (label) => `<tr class="tt"><td colspan="4" class="c"><b>${label}</b></td><td class="c"><b>${cur.t ? stNz(cur.t) : ""}</b></td><td class="c"><b>${cur.s ? stNz(cur.s) : ""}</b></td>${ex}</tr>`;
-  const flush = () => { if(cur.n){ h += sub("รวม" + (terms ? "ภาคเรียนที่ " + terms : "")); all.t += cur.t; all.s += cur.s; } cur = { t: 0, s: 0, n: 0 }; };
+  const sub = (label) => `<tr class="tt"><td colspan="4" class="c"><b>${label}</b></td><td class="c"><b>${cur.t ? stNz(cur.t) : ""}</b></td>${ex}</tr>`;
+  const flush = () => { if(cur.n){ h += sub("รวม" + (terms ? "ภาคเรียนที่ " + terms : "")); all.t += cur.t; } cur = { t: 0, n: 0 }; };
   rows.forEach((r, ri) => {
     if(r[0] && isG(r)){
       if(/^ภาคเรียน/.test(pdAr(r[0]).trim())){ flush(); terms = (pdAr(r[0]).match(/\d/) || [""])[0]; }
-      h += `<tr><td colspan="${6 + X}" class="g">${stEsc(r[0])}</td></tr>`; return;
+      h += `<tr><td colspan="${5 + X}" class="g">${stEsc(r[0])}</td></tr>`; return;
     }
     const tm = hpw ? stNz(hpw) : pdAr(r[4]);
-    cur.t += hpw || stTimeNum(r[4]); cur.s += stTimeNum(r[5]); cur.n++;
-    h += `<tr><td class="c">${stEsc(r[0])}</td><td>${stEsc(r[1])}</td><td>${stEsc(r[2])}</td><td>${stEsc(r[3])}</td><td class="c">${escH(tm)}</td><td class="c">${stEsc(r[5])}</td>${btn ? `<td class="c"><button type="button" class="st-mk" data-ri="${ri}">✨ สร้างแผน</button></td>` : ""}</tr>`;
+    cur.t += hpw || stTimeNum(r[4]); cur.n++;
+    h += `<tr><td class="c">${stEsc(r[0])}</td><td>${stEsc(r[1])}</td><td>${stEsc(r[2])}</td><td class="c">${stEsc(r[3])}</td><td class="c">${escH(tm)}</td>${btn ? `<td class="c"><button type="button" class="st-mk" data-ri="${ri}">✨ สร้างแผน</button></td>` : ""}</tr>`;
   });
   flush();
-  if(terms && stCalc(I).nt === 2) h += `<tr class="tt"><td colspan="4" class="c"><b>รวมทั้งปีการศึกษา</b></td><td class="c"><b>${all.t ? stNz(all.t) : ""}</b></td><td class="c"><b>${all.s ? stNz(all.s) : ""}</b></td>${ex}</tr>`;
+  if(terms && stCalc(I).nt === 2) h += `<tr class="tt"><td colspan="4" class="c"><b>รวมทั้งปีการศึกษา</b></td><td class="c"><b>${all.t ? stNz(all.t) : ""}</b></td>${ex}</tr>`;
   return h + "</tbody></table>";
 }
 
@@ -3860,6 +3860,47 @@ function stIndHtml(){
   return h || "<p>[ยังไม่ได้เลือกตัวชี้วัด]</p>";
 }
 
+
+/* หน้า “มาตรฐานและตัวชี้วัดการเรียนรู้” — ตาราง สาระการเรียนรู้ | ตัวชี้วัด | สาระการเรียนรู้แกนกลาง (ข้อมูลจากตัวชี้วัดที่ติ๊กไว้) */
+function stStdPageHtml(I, C){
+  const A = pdAr, sel = plSel(), j = (...a) => a.filter(Boolean).join("  ");
+  const gm = I.grade.match(/^(ม|ป)\.?\s*(\d)/), gFull = gm ? (gm[1] === "ม" ? "ชั้นมัธยมศึกษาปีที่ " : "ชั้นประถมศึกษาปีที่ ") + gm[2] : (I.grade ? "ชั้น " + I.grade : "");
+  const credit = I.credit ? A(I.credit) : (C.per ? (Math.round(C.per / 36 * 2) / 2).toFixed(1) : "");
+  const head = [
+    [j(I.subj && "รายวิชา " + I.subj), I.code && "รหัสวิชา " + I.code, gFull],
+    [I.year && "ปีการศึกษา " + I.year, "", C.per ? `เวลาเรียน ${stNz(C.per)} ชั่วโมง/ภาคเรียน` : ""],
+    [I.hpw ? `เวลาเรียน ${stNz(I.hpw)} ชั่วโมง/สัปดาห์` : "", "", credit ? `จำนวน ${credit} หน่วยกิต` : ""]
+  ].filter(r => r.some(Boolean)).map(r => `<tr><td>${escH(A(r[0]))}</td><td class="m">${escH(A(r[1]))}</td><td class="r">${escH(A(r[2]))}</td></tr>`).join("");
+  const line = l => { const t = l.trim(), b = /^(?:-|o)\s/.test(t); return `<p class="${b ? "bl" : "hd"}">${stEsc(t)}</p>`; };
+  let body = "", prevStrand = null;
+  PL.secs.forEach(s => {
+    const items = s.items.filter(x => sel.has(x.key)); if(!items.length) return;
+    const n = items.length, std = A(s.std || "");
+    const sm = std.match(/^ค\s*(\d)/);
+    let c1 = "";
+    if(s.extra){ c1 = `<p class="hd">${escH(A(s.std))}</p><p>${stEsc(s.desc)}</p>`; }
+    else {
+      const strandKey = sm ? sm[1] : std;
+      if(strandKey !== prevStrand) c1 += `<p class="hd">สาระที่ ${escH(strandKey)} ${escH(s.strand || "")}</p>`;
+      prevStrand = strandKey;
+      c1 += `<p>มาตรฐาน ${escH(std)} ${stEsc(s.desc)}</p>`;
+    }
+    /* สาระแกนกลาง: ถ้าจำนวนหัวข้อ = จำนวนตัวชี้วัด (และมากกว่า ๑) แบ่งให้ตรงแถวละหัวข้อ ไม่เช่นนั้นรวมเซลล์ */
+    const groups = []; (s.content || []).forEach(l => { if(!/^\s*(?:-|o)\s/.test(l) || !groups.length) groups.push([l]); else groups[groups.length - 1].push(l); });
+    const split = n > 1 && groups.length === n;
+    const code = x => escH(A(x.code).replace(/^ค\s*[\d.]+\s*/, ""));
+    items.forEach((x, i) => {
+      body += "<tr>" + (i === 0 ? `<td rowspan="${n}">${c1}</td>` : "")
+        + `<td><p>${code(x)} ${stEsc(x.text)}</p></td>`
+        + (split ? `<td>${groups[i].map(line).join("")}</td>` : (i === 0 ? `<td rowspan="${n}">${(s.content || []).length ? s.content.map(line).join("") : "<p>-</p>"}</td>` : ""))
+        + "</tr>";
+    });
+  });
+  if(!body) body = `<tr><td colspan="3">[ยังไม่ได้เลือกตัวชี้วัด]</td></tr>`;
+  return `<h1 class="pgb">มาตรฐานและตัวชี้วัดการเรียนรู้</h1><table class="info2">${head}</table>
+<table class="sd"><thead><tr><th style="width:33%">สาระการเรียนรู้</th><th style="width:33%">ตัวชี้วัด</th><th style="width:34%">สาระการเรียนรู้แกนกลาง</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+
 function stDocHtml(print){
   const I = stInfo(), land = I.orient === "landscape";
   const sj = (PF.v.subj || "") === "เพิ่มเติม";
@@ -3888,11 +3929,14 @@ p{margin:0 0 3pt;} p.st{font-weight:bold; margin:5pt 0 2pt; text-indent:.7cm; pa
 table.dt{border-collapse:collapse; width:100%; margin:4pt 0;}
 .dt td,.dt th{border:1px solid #000; padding:2pt 5pt; vertical-align:top; font-size:15pt; text-align:left;} .dt th{text-align:center; font-weight:bold; vertical-align:middle;} .dt td.c{text-align:center;} .dt td.g{font-weight:bold; background:#e6e6e6;} .dt tr.tt td{background:#f5f5f5;}
 thead{display:table-header-group;} tr{page-break-inside:avoid;}
+.pgb{page-break-before:always; margin-bottom:10pt;} table.info2{width:100%; border-collapse:collapse; margin-bottom:6pt;} table.info2 td{border:0; padding:0 0 4pt; font-weight:bold; vertical-align:top; width:33%;} table.info2 td.m{text-align:left;} table.info2 td.r{text-align:right;}
+table.sd{border-collapse:collapse; width:100%;} .sd td,.sd th{border:1px solid #000; padding:3pt 6pt; vertical-align:top; font-size:16pt; text-align:left;} .sd th{text-align:center; font-weight:bold; vertical-align:middle;} .sd p{margin:0 0 3pt;} .sd p.hd{font-weight:bold;} .sd tr{page-break-inside:auto;}
+
 .sig{margin-left:50%; margin-top:18pt; text-align:center; page-break-inside:avoid;} .sig p{margin:0;}
 .katex{font-size:${PD_MATH_SIZE}em !important; line-height:1.15 !important; padding:0 1.5pt;}
 </style>${print ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">` : ""}</head><body><div class="WordSection1">${logo}<h1>โครงสร้างรายวิชา</h1><h2>${escH(pdAr(I.school))}</h2><table class="info">${info}</table><div class="rule">&nbsp;</div>
 <div class="h">${sj ? "ผลการเรียนรู้" : "มาตรฐานการเรียนรู้/ตัวชี้วัด"}</div>${stIndHtml()}
-<div class="h">กำหนดการสอน</div>${ST.rows.length ? stTableHtml(ST.rows) : "<p>[ยังไม่มีข้อมูลกำหนดการสอน]</p>"}${sig}</div>${print ? PD_KATEX : ""}</body></html>`;
+<div class="h">กำหนดการสอน</div>${ST.rows.length ? stTableHtml(ST.rows) : "<p>[ยังไม่มีข้อมูลกำหนดการสอน]</p>"}${sig}${stStdPageHtml(I, C)}</div>${print ? PD_KATEX : ""}</body></html>`;
 }
 function stWord(){
   const blob = new Blob(["\ufeff", stDocHtml(false)], { type:"application/msword" });
@@ -3939,8 +3983,9 @@ function stFormHtml(){
       <div class="pf-2">${stIn("hpw", "สอนสัปดาห์ละกี่ชั่วโมง", "เช่น 3")}${stIn("ppt", "จำนวนแผนต่อ ๑ ภาคเรียน", "18", false, "18")}</div>
       <div class="tl-sub" id="stCalcTxt" style="margin:-4px 0 10px;"></div>
       <div class="tl-sub" style="margin-bottom:10px;">แบ่งเป็น ๒ เรื่องต่อภาคเรียน (ครึ่งแรก/ครึ่งหลัง) แผนกลางที่ลงท้ายครึ่งแรก = “ทบทวนความรู้กลางภาค” และแผนสุดท้าย = “ทบทวนความรู้ปลายภาค” (๑ แผน = ๑ สัปดาห์)</div>
+      <div class="pf-2">${stIn("credit", "หน่วยกิต (ว่าง = คำนวณให้ ๓๖ ชม. = ๑.๐)", "เช่น 1.0")}<div></div></div>
       ${stIn("units", "หน่วย/หัวข้อที่ต้องการ เรียงตามลำดับสอน (บรรทัดละ ๑ หน่วย — ไม่ใส่ก็ได้)", "เช่น\nการแยกตัวประกอบ\nสมการกำลังสอง", true)}
-      ${stIn("note", "หมายเหตุ (สัดส่วนคะแนน กลางภาค/ปลายภาค ฯลฯ)", "เช่น คะแนนรวม 100 = ระหว่างภาค 70 + ปลายภาค 30", true)}
+      ${stIn("note", "หมายเหตุถึง AI (ไม่บังคับ)", "เช่น เน้นเนื้อหาที่ใช้สอบ O-NET", true)}
       <div class="field"><label>การวางกระดาษ</label><select data-sf="orient"><option value="portrait"${o === "portrait" ? " selected" : ""}>แนวตั้ง</option><option value="landscape"${o === "landscape" ? " selected" : ""}>แนวนอน</option></select></div>
       <button type="button" class="btn btn-primary" id="stGo" style="margin-top:6px;">✨ สร้าง Prompt กำหนดการสอน</button>
       <div id="stOutWrap" style="display:none; margin-top:14px;">
@@ -4201,6 +4246,12 @@ function exSelect(id, label, opts, def){
     + `</select></div>`;
 }
 const exAnsOn = () => EX.v.ansGen !== "no";
+/* แสดง/ซ่อนช่องที่เกี่ยวกับกราฟ [[G]] และรูปมุม [[A]] ในฟอร์มขั้นที่ ๑ */
+function exFigUi(root){
+  const gOn = (EX.v.gmode || "none") !== "none", aOn = (EX.v.amode || "none") !== "none";
+  const set = (id, on) => { const el = $(id, root); if(el) el.style.display = on ? "" : "none"; };
+  set("#exGaWrap", (gOn || aOn) && exAnsOn()); set("#exGcWrap", gOn); set("#exGHint", gOn); set("#exAHint", aOn);
+}
 const EX_LAY = ["perPage","cols","lines","lh","lstyle","theme","title","head","gcoord"];
 const EX_THEMES = [["plain","แบบปกติ","แบบปกติ"],["stitch","ตะเข็บผ้า (ขอบเย็บ + กระดุม)","ตะเข็บผ้า"],["note","โน้ตติดเทป (เงาเหลี่ยม + เทปกาว)","โน้ตติดเทป"],["cloud","ก้อนเมฆ (เลขข้อรูปเมฆ ขอบการ์ดปกติ)","ก้อนเมฆ"],["animal","สัตว์น่ารัก (เลขข้อมีหูสัตว์ + หน้าสัตว์/รอยเท้าตามขอบ)","สัตว์"],["flower","ดอกไม้ (เลขข้อเป็นกลีบดอกไม้ + ดอกไม้/ผีเสื้อ/เถาวัลย์ตามขอบ)","ดอกไม้"]];
 const EX_LSTYLES = [["solid","เส้นทึบ"],["dotted","เส้นประ"],["graph","กราฟ (แกน X, Y มีขีด ไม่มีตัวเลข)"]];
@@ -4264,9 +4315,13 @@ function exFormHtml(){
       </div>
       <div class="pf-2">
         ${exSelect("gmode", "รูปแบบโจทย์: ข้อความ / กราฟ", [["none","โจทย์ข้อความอย่างเดียว"],["some","ผสม — บางข้อมีกราฟประกอบ"],["all","ทุกข้อมีกราฟประกอบโจทย์"]], "none")}
-        <div id="exGaWrap" style="${(EX.v.gmode || "none") === "none" || !exAnsOn() ? "display:none;" : ""}">${exSelect("gans", "กราฟในเฉลย", [["no","ไม่ต้องมีกราฟในเฉลย"],["yes","มีกราฟในเฉลย (เฉพาะข้อที่ช่วยอธิบาย)"]], "no")}${exSelect("gcoord", "พิกัดของจุดบนกราฟ", [["show","แสดงพิกัดทุกจุดที่มีชื่อ เช่น A(2, 1)"],["cmd","ตามคำสั่งของ AI (pt = ชื่ออย่างเดียว)"]], "show")}</div>
+        <div id="exGaWrap" style="${((EX.v.gmode || "none") === "none" && (EX.v.amode || "none") === "none") || !exAnsOn() ? "display:none;" : ""}">${exSelect("gans", "กราฟ/รูปมุมในเฉลย", [["no","ไม่ต้องมีกราฟในเฉลย"],["yes","มีกราฟในเฉลย (เฉพาะข้อที่ช่วยอธิบาย)"]], "no")}<div id="exGcWrap" style="${(EX.v.gmode || "none") === "none" ? "display:none;" : ""}">${exSelect("gcoord", "พิกัดของจุดบนกราฟ", [["show","แสดงพิกัดทุกจุดที่มีชื่อ เช่น A(2, 1)"],["cmd","ตามคำสั่งของ AI (pt = ชื่ออย่างเดียว)"]], "show")}</div></div>
       </div>
       <div class="tl-sub" id="exGHint" style="margin:-4px 0 10px;${(EX.v.gmode || "none") === "none" ? "display:none;" : ""}">📈 AI จะส่งกราฟมาเป็นสมการ/พิกัดแบบ LaTeX ในโจทย์ (รูปแบบ [[G: …]]) แล้วระบบวาดแกนและเส้นกราฟให้ตอนสร้างใบงาน พร้อมปรับขนาดให้พอดีการ์ดอัตโนมัติ</div>
+      <div class="pf-2">
+        ${exSelect("amode", "รูปประกอบ: มุม / เส้นตรง", [["none","ไม่มีรูปมุม"],["some","ผสม — บางข้อมีรูปมุมประกอบ"],["all","ทุกข้อมีรูปมุมประกอบโจทย์"]], "none")}
+      </div>
+      <div class="tl-sub" id="exAHint" style="margin:-4px 0 10px;${(EX.v.amode || "none") === "none" ? "display:none;" : ""}">📐 สำหรับเรื่องมุม เส้นขนาน เส้นตัดขวาง: AI จะส่งรูปมาเป็นคำสั่ง [[A: …]] (กำหนดจุด → ลากเส้น/รังสี → ทำมุมตามองศา → ใส่โพรแทรกเตอร์ได้) แล้วระบบวาดรูปให้ตอนสร้างใบงาน พร้อมปรับขนาดให้พอดีการ์ดอัตโนมัติ</div>
       <div class="field"><label>ความต้องการเพิ่มเติม <span class="pf-hint">(ไม่ใส่ก็ได้)</span></label><textarea class="tl-ta" data-ef="extra" placeholder="เช่น ข้อท้ายเป็นโจทย์ปัญหา · ใช้ตัวเลขไม่เกิน 100 · เน้นจำนวนเต็มลบ">${escH(EX.v.extra || "")}</textarea></div>
     </div>
     <button type="button" class="btn btn-primary" id="exMake">📋 สร้าง Prompt</button>
@@ -4496,6 +4551,48 @@ function exPromptText(){
       ? "- เฉลย: ข้อที่ต้องมีกราฟช่วยอธิบายจริง (เช่น กราฟของสมการที่หาได้ ภาพแสดงบริเวณคำตอบ) ใส่ [[G: …]] ไว้ท้ายบรรทัดเฉลยของข้อนั้นได้ ข้อละไม่เกิน ๑ กราฟ ข้อที่ไม่จำเป็นไม่ต้องใส่"
       : "- เฉลย: ห้ามใส่ [[G: …]] ในส่วน ANSWERS (เฉลยเป็นข้อความอย่างเดียว)");
   }
+  const am = v.amode || "none";
+  if(am !== "none"){
+    L.push("");
+    L.push("# โจทย์ที่มีรูปมุม / เส้นตรงประกอบ (ครูเลือก: " + (am === "all" ? "ทุกข้อมีรูปประกอบโจทย์" : "ผสม — บางข้อมีรูป บางข้อเป็นข้อความอย่างเดียว") + ")");
+    L.push(am === "all"
+      ? "- ทุกข้อต้องมีรูปประกอบโจทย์ (เส้นตรง รังสี มุม เส้นขนาน เส้นตัดขวาง ฯลฯ ตามเนื้อหาที่ครูกำหนด)"
+      : "- เลือกข้อที่เนื้อหาเหมาะกับการให้รูป (ประมาณครึ่งหนึ่งของทั้งชุด กระจายทั้งช่วงง่ายและช่วงยาก) ให้มีรูปประกอบ ส่วนข้ออื่นเป็นโจทย์ข้อความล้วน");
+    L.push("- ห้ามวาดรูปเองด้วยตัวอักษร/ASCII/รูปภาพ ให้เขียนเป็น “คำสั่งรูปมุม” ในรูป [[A: …]] แทรกในบรรทัดโจทย์ ท้ายโจทย์ต่อจาก // ระบบเว็บจะวาดเส้นตรง รังสี มุม ชื่อจุด และโพรแทรกเตอร์ให้เอง (ไม่มีแกน x, y) พร้อมปรับขนาดให้พอดีการ์ดโดยอัตโนมัติ");
+    L.push("- สิ่งที่โจทย์ให้นักเรียนหา วัด หรือตอบ ห้ามปรากฏบนรูปหรือในตัวโจทย์ (เช่น โจทย์ให้บอกชนิดของมุม ห้ามใส่ป้ายขนาดมุมหรือคำว่า “มุมแหลม” บนรูป / โจทย์ให้วัดมุม ห้ามใส่องศาที่ถูกต้อง) ถ้าต้องการป้ายบนมุมที่ต้องหา ให้ใช้ตัวอักษร เช่น x หรือ ?");
+    L.push("- คำสั่งรูปมุมไม่นับรวมความยาวโจทย์ (ส่วนข้อความโจทย์ยังต้องกระชับตามเดิม)");
+    L.push("- รูปแบบ: [[A: รายการที่ ๑; รายการที่ ๒; …]] เขียนทั้งหมดในบรรทัดเดียว คั่นรายการด้วย ; และห้ามมีเครื่องหมาย | หรือ // อยู่ภายใน ต้องกำหนดจุดก่อน แล้วจึงลากเส้นและทำมุมโดยอ้างชื่อจุด (ชื่อจุดเป็นตัวอักษรอังกฤษพิมพ์ใหญ่ เช่น A B C O P Q หรือมีเลขท้าย เช่น P1):");
+    L.push("  กำหนดจุด (ต้องมีก่อนใช้):");
+    L.push("    pt: O(0,0)            จุดที่พิกัด (x, y) — ใช้วางจุดแรก เช่น จุดยอดของมุม");
+    L.push("    pol: A(O,5,60)        จุด A ห่างจากจุด O 5 หน่วย ในทิศ 60 องศา (วัดทวนเข็มนาฬิกาจากแนวนอนทางขวา: 0=ขวา 90=บน 180=ซ้าย 270=ล่าง) ← ใช้สร้างมุมตามองศาที่ต้องการ ห้ามคำนวณพิกัดด้วย cos/sin เอง");
+    L.push("    on: M(A-B,0.5)        จุดบนส่วนของเส้นตรง AB ที่สัดส่วน 0.5 จาก A (0.5 = จุดกึ่งกลาง)");
+    L.push("    int: P(A-B,C-D)       จุดตัดของเส้นตรง AB กับเส้นตรง CD (ต่อเส้นออกไปได้)");
+    L.push("    ต่อท้ายคำสั่งจุดด้วย  ~ hide  เพื่อซ่อนจุดและชื่อจุดนั้น (ใช้กับจุดช่วยที่ไม่ต้องการให้นักเรียนเห็น) เช่น pol: A(O,5,0) ~ hide");
+    L.push("  ลากเส้น:");
+    L.push("    seg: A-B              ส่วนของเส้นตรง (ต่อหลายจุดได้ เช่น seg: A-B-C)      segd: เส้นประ");
+    L.push("    ray: O-A              รังสี เริ่มที่ O ผ่าน A (หัวลูกศรอยู่ที่ A)            rayd: เส้นประ");
+    L.push("    line: A-B             เส้นตรง (หัวลูกศรสองข้าง)                             lined: เส้นประ");
+    L.push("    poly: A-B-C           รูปหลายเหลี่ยมปิด เช่น สามเหลี่ยม                     polyf: แรเงาพื้น");
+    L.push("    ติดชื่อเส้น: เติม ~ ชื่อ ท้ายรายการ เช่น line: A-B ~ l");
+    L.push("  มุมและเครื่องหมาย:");
+    L.push("    ang: A,O,B ~ 60°      มุม AOB (จุดกลางคือจุดยอดมุม) ระบบวาดส่วนโค้งที่จุด O และเขียนป้ายตามที่ใส่หลัง ~ (ไม่ใส่ป้ายก็ได้ เช่น ang: A,O,B) ถ้ามุมเท่ากับ 90 องศาพอดี ระบบวาดสัญลักษณ์มุมฉากให้เอง");
+    L.push("    ang: A,O,B ~ x ~ 2    ตัวเลขท้ายสุด = จำนวนส่วนโค้ง (1-4) ใช้ทำเครื่องหมายมุมที่เท่ากัน");
+    L.push("    angr: …  มุมกลับ (ด้านที่เกิน 180 องศา)     angf: …  แรเงามุม (ใช้ถามชื่อมุม)     angc: …  บังคับวาดส่วนโค้งแม้เป็นมุมฉาก");
+    L.push("    tk: A-B ~ 2           ขีดบอกด้านที่ยาวเท่ากัน (จำนวนขีด 1-4)      pm: A-B ~ 1   หัวลูกศรบอกเส้นขนาน");
+    L.push("    prot: O,A             วางโพรแทรกเตอร์ให้จุดศูนย์กลางอยู่ที่ O และเส้นฐานตามแนว OA (ใช้กับโจทย์วัดมุม) ต่อท้าย ~ flip ถ้าต้องการให้โพรแทรกเตอร์อยู่อีกด้านของเส้นฐาน");
+    L.push("    txt: ข้อความ @ (x,y)   วางข้อความที่พิกัดที่กำหนด");
+    L.push("- ชื่อมุมในโจทย์ต้องตรงกับรูป เช่น $\\angle AOB$ มีจุดยอดที่ O และขนาดมุมที่โจทย์บอกต้องตรงกับองศาที่ใช้ใน pol จริง");
+    L.push("- ออกแบบรูปให้หลากหลาย: แขนของมุมยาว 4-6 หน่วย เส้นฐานไม่ต้องอยู่แนวนอนทุกข้อ (เปลี่ยนทิศใน pol) และข้อที่อยู่ติดกันไม่ควรใช้มุมเดิมซ้ำ");
+    L.push("- ถ้าใช้ prot: เส้นฐานของโพรแทรกเตอร์ต้องเป็นแขนข้างหนึ่งของมุมที่ให้วัด และแขนอีกข้างควรยาวพอให้ผ่านขอบโพรแทรกเตอร์ (ระบบกำหนดรัศมีโพรแทรกเตอร์เป็น 0.72 เท่าของเส้นที่สั้นที่สุดที่ออกจากจุดศูนย์กลาง)");
+    L.push("ตัวอย่างรูปแบบเท่านั้น (ห้ามลอกเนื้อหา):");
+    L.push("1 | จงบอกชนิดของมุม $AOB$ // [[A: pt: O(0,0); pol: A(O,5,0); pol: B(O,5,60); ray: O-A; ray: O-B; ang: A,O,B]]");
+    L.push("2 | จงเขียนชื่อมุมที่แรเงา // [[A: pt: O(0,0); pol: A(O,5,10); pol: B(O,5,70); pol: C(O,5,140); ray: O-A; ray: O-B; ray: O-C; angf: B,O,C]]");
+    L.push("3 | จงวัดมุม $POQ$ ด้วยโพรแทรกเตอร์ // [[A: pt: O(0,0); pol: P(O,6,0); pol: Q(O,6,50); ray: O-P; ray: O-Q; prot: O,P]]");
+    L.push("4 | กำหนด $l \\parallel m$ จงหาขนาดของมุม $x$ // [[A: pt: P(3,3); pt: L1(0,3) ~ hide; pt: R1(9,3) ~ hide; pt: L2(0,0) ~ hide; pt: R2(9,0) ~ hide; pol: E(P,2,60) ~ hide; pol: F(P,6,240) ~ hide; int: Q(L2-R2,P-F); line: L1-R1 ~ l; line: L2-R2 ~ m; pm: L1-R1; pm: L2-R2; line: E-F; ang: R1,P,E ~ 60°; ang: R2,Q,P ~ x]]");
+    if(wa) L.push(v.gans === "yes"
+      ? "- เฉลย: ข้อที่ต้องมีรูปช่วยอธิบายจริง (เช่น รูปที่ใส่ขนาดมุมครบ) ใส่ [[A: …]] ไว้ท้ายบรรทัดเฉลยของข้อนั้นได้ ข้อละไม่เกิน ๑ รูป ข้อที่ไม่จำเป็นไม่ต้องใส่"
+      : "- เฉลย: ห้ามใส่ [[A: …]] ในส่วน ANSWERS (เฉลยเป็นข้อความอย่างเดียว)");
+  }
   L.push("");
   L.push("# รูปแบบการส่งคำตอบ (ทำตามอย่างเคร่งครัด — ครูจะกดคัดลอกจากกล่องโค้ดไปวางในเว็บทันที)");
   L.push("- ส่งคำตอบทั้งหมดเป็น code block เดียว (เปิดด้วย ```text และปิดด้วย ```) ห้ามมีข้อความอื่นนอก code block ทั้งก่อนและหลัง (ไม่ทักทาย ไม่อธิบาย ไม่ถามต่อ) เพื่อให้กดคัดลอกแล้วใช้ได้ทันที");
@@ -4545,6 +4642,7 @@ function exPromptText(){
   L.push("# ก่อนส่งให้ตรวจตนเอง");
   L.push(`(1) มีครบ ${n} ข้อ และยากขึ้นตามลำดับ (2) ทุกข้ออยู่ในขอบเขตเรื่อง/ตัวชี้วัด/ระดับชั้นที่ครูกำหนด (3) ใช้รูปแบบ “เลขข้อ | โจทย์” ครบทุกบรรทัด และไม่มีเส้น/จุดสำหรับเขียนตอบ (4) ไม่มีข้อความนอก code block (5) ไม่มีข้อที่ขึ้นต้นด้วยคำสั่งซ้ำกับ INSTR (ยกเว้นข้อที่คำสั่งต่างออกไป เช่น หาตัวแปร/โจทย์ปัญหา)${wa ? " (6) ANSWERS มีครบทุกข้อ แสดงวิธีทำ คั่นขั้นด้วย // อยู่ในบรรทัดเดียว ลงท้ายด้วย “ตอบ” ไม่มีข้อที่เขียนลัดว่าทำเหมือนข้ออื่น และตัวเลขทุกขั้นถูกต้อง" : ""}`);
   if(gm !== "none") L.push(`(${wa ? 7 : 6}) ทุกคำสั่งกราฟเปิด [[G: และปิด ]] ครบ มี range เป็นรายการแรก ไม่มี | หรือ // ภายใน จุดที่ระบุอยู่บนเส้นกราฟจริง และไม่บอกคำตอบที่ต้องอ่านจากกราฟในตัวโจทย์`);
+  if(am !== "none") L.push("(รูปมุม) ทุกคำสั่ง [[A: … ]] เปิดและปิดครบ ทุกจุดที่อ้างถึงถูกกำหนดด้วย pt/pol/on/int ก่อนใช้ ไม่มี | หรือ // ภายใน องศาใน pol ตรงกับที่โจทย์ถามหรือเฉลย และไม่เฉลยคำตอบบนรูป");
   return L.join("\n");
 }
 
@@ -5094,22 +5192,219 @@ function gxBuild(src, Wmm, Hmm){
   const wmm = W / GX_PXMM, hmm = H / GX_PXMM;
   return { svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${gxR(W)} ${gxR(H)}" preserveAspectRatio="xMidYMid meet" style="width:calc(${gxR(wmm)}mm*var(--s,1)); max-width:100%; height:auto;" role="img" aria-label="กราฟประกอบโจทย์">${o.join("")}</svg>`, w:wmm, h:hmm, errors:sp.errors };
 }
-function gxHtml(spec, g, n){
+function gxHtml(spec, g, n, kind){
   g = g || { w:80, h:48 };
   try{
-    const r = gxBuild(spec, g.w, Math.max(18, g.h / Math.max(1, n || 1)));
+    const r = (kind === "A" ? axBuild : gxBuild)(spec, g.w, Math.max(18, g.h / Math.max(1, n || 1)));
     return `<div class="fg">${r.svg}</div>`;
   }catch(e){ return `<div class="fg gerr">⚠ อ่านคำสั่งกราฟไม่ได้: ${escH(e.message)}</div>`; }
 }
 
+/* =====================================================================
+   รูปมุม / เส้นตรง — AI ส่งคำสั่งในรูป [[A: pt: O(0,0); pol: A(O,5,0); pol: B(O,5,60); ray: O-A; ray: O-B; ang: A,O,B ~ 60°]]
+   → ระบบวาดเส้นตรง รังสี เส้นขนาน เส้นตัดขวาง มุม (โค้ง/สี่เหลี่ยมมุมฉาก/แรเงา) โพรแทรกเตอร์ เป็น SVG
+   (ไม่มีแกน x, y · ปรับขนาดให้พอดีการ์ดเหมือนกราฟ [[G: …]])
+   ===================================================================== */
+const AX_DEG = s => gxNum(String(s).replace(/°|\\circ|\^\{?\\circ\}?|องศา|deg/gi, "").replace(/[$\s]/g, ""));
+const AX_NAME = /^[A-Za-z][A-Za-z0-9_']*$/;
+function axBuild(src, Wmm, Hmm){
+  const P = {}, hide = {}, tips = {}, items = [], errors = [];
+  const need = n => { n = String(n).trim(); if(!P[n]) throw new Error("ไม่รู้จักจุด " + n + " (ต้องกำหนดด้วย pt/pol/on/int ก่อนใช้)"); return n; };
+  const chain = v => String(v).split("-").map(x => x.trim()).filter(Boolean).map(need);
+  const nameArgs = v => {
+    const m = String(v).trim().match(/^([A-Za-z][A-Za-z0-9_']*)\s*\(([\s\S]*)\)$/);
+    if(!m) throw new Error("รูปแบบต้องเป็น ชื่อ(…) เช่น A(2,3)");
+    return { name:m[1], args:m[2] };
+  };
+  const setPt = (name, xy, opt) => { if(P[name]) throw new Error("ชื่อจุด " + name + " ซ้ำ"); P[name] = xy; if(/^\s*(hide|off)/i.test(opt || "")) hide[name] = true; };
+  const dirOf = (a, b) => [P[b][0] - P[a][0], P[b][1] - P[a][1]];
+  String(src).replace(/\\[;,:!]/g, " ").split(";").map(x => x.trim()).filter(Boolean).forEach(it => {
+    const m = it.match(/^([A-Za-z]+)\s*[:：]\s*([\s\S]*)$/);
+    if(!m){ errors.push(it); return; }
+    const key = m[1].toLowerCase(), val = m[2].trim();
+    try{
+      if(key === "pt"){
+        const parts = val.split(/\s*~\s*/), na = nameArgs(parts[0]), pt = gxPoints("(" + na.args + ")")[0];
+        setPt(na.name, pt, parts[1]);
+      }else if(key === "pol"){                                   /* จุดที่ห่างจากจุดศูนย์กลาง r ในทิศ θ องศา (นับทวนเข็มจากแกน x ทางขวา) */
+        const parts = val.split(/\s*~\s*/), na = nameArgs(parts[0]), a = na.args.split(",");
+        if(a.length !== 3) throw new Error("pol ต้องเป็น ชื่อ(จุดศูนย์กลาง,ระยะ,องศา)");
+        const c = P[need(a[0])], r = gxNum(a[1]), t = AX_DEG(a[2]) * Math.PI / 180;
+        setPt(na.name, [c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)], parts[1]);
+      }else if(key === "on"){                                    /* จุดบนส่วนของเส้นตรง AB ที่สัดส่วน t จาก A (0.5 = จุดกึ่งกลาง) */
+        const parts = val.split(/\s*~\s*/), na = nameArgs(parts[0]), a = na.args.split(",");
+        if(a.length !== 2) throw new Error("on ต้องเป็น ชื่อ(A-B,สัดส่วน)");
+        const c = chain(a[0]); if(c.length !== 2) throw new Error("on ต้องระบุ 2 จุด เช่น A-B");
+        const t = gxNum(a[1]), d = dirOf(c[0], c[1]);
+        setPt(na.name, [P[c[0]][0] + d[0] * t, P[c[0]][1] + d[1] * t], parts[1]);
+      }else if(key === "int"){                                   /* จุดตัดของเส้นตรง AB กับ CD (ต่อเส้นออกไปได้) */
+        const parts = val.split(/\s*~\s*/), na = nameArgs(parts[0]), a = na.args.split(",");
+        if(a.length !== 2) throw new Error("int ต้องเป็น ชื่อ(A-B,C-D)");
+        const l1 = chain(a[0]), l2 = chain(a[1]); if(l1.length !== 2 || l2.length !== 2) throw new Error("int ต้องระบุเส้นละ 2 จุด");
+        const p = P[l1[0]], d1 = dirOf(l1[0], l1[1]), q = P[l2[0]], d2 = dirOf(l2[0], l2[1]);
+        const den = d1[0] * d2[1] - d1[1] * d2[0]; if(Math.abs(den) < 1e-9) throw new Error("เส้น " + a[0] + " กับ " + a[1] + " ขนานกัน หาจุดตัดไม่ได้");
+        const s = ((q[0] - p[0]) * d2[1] - (q[1] - p[1]) * d2[0]) / den;
+        setPt(na.name, [p[0] + d1[0] * s, p[1] + d1[1] * s], parts[1]);
+      }else if(/^(seg|segd|ray|rayd|line|lined|poly|polyf)$/.test(key)){
+        const parts = val.split(/\s*~\s*/), c = chain(parts[0]);
+        if(c.length < 2) throw new Error(key + " ต้องมีอย่างน้อย 2 จุด เช่น A-B");
+        const ray = key.startsWith("ray"), line = key.startsWith("line"), poly = key.startsWith("poly");
+        if(ray && c.length !== 2) throw new Error("ray ต้องมี 2 จุด: จุดเริ่ม-จุดที่ลูกศรชี้");
+        if(ray) tips[c[1]] = true;
+        if(line){ tips[c[0]] = true; tips[c[c.length - 1]] = true; }
+        items.push({ t:"seg", c, dash:/d$/.test(key) && !poly, arrE:ray || line, arrS:line, closed:poly, fill:key === "polyf", label:(parts[1] || "").trim() });
+      }else if(/^ang(r?)(c?)(f?)$/.test(key)){
+        const fl = key.match(/^ang(r?)(c?)(f?)$/), parts = val.split(/\s*~\s*/), c = parts[0].split(",").map(x => x.trim()).filter(Boolean).map(need);
+        if(c.length !== 3) throw new Error("ang ต้องมี 3 จุด: จุดบนแขนแรก,จุดยอด,จุดบนแขนที่สอง เช่น A,O,B");
+        items.push({ t:"ang", c, reflex:!!fl[1], arc:!!fl[2], fill:!!fl[3], label:(parts[1] || "").trim(), n:Math.min(4, Math.max(1, Math.round(+(parts[2] || 1)) || 1)) });
+      }else if(key === "tk" || key === "pm"){
+        const parts = val.split(/\s*~\s*/), c = chain(parts[0]);
+        if(c.length !== 2) throw new Error(key + " ต้องมี 2 จุด เช่น A-B");
+        items.push({ t:key, c, n:Math.min(4, Math.max(1, Math.round(+(parts[1] || 1)) || 1)) });
+      }else if(key === "txt"){
+        const k = val.lastIndexOf("@"); if(k < 0) throw new Error("txt ต้องมี @ (x,y)");
+        const pt = gxPoints(val.slice(k + 1))[0]; if(!pt) throw new Error("txt ต้องมีพิกัด");
+        items.push({ t:"txt", text:val.slice(0, k).trim(), p:pt });
+      }else if(key === "prot"){
+        const parts = val.split(/\s*~\s*/), c = parts[0].split(",").map(x => x.trim()).filter(Boolean).map(need);
+        if(c.length !== 2) throw new Error("prot ต้องเป็น prot: จุดศูนย์กลาง,จุดบนเส้นฐาน เช่น O,A");
+        items.push({ t:"prot", c, flip:/flip|cw|ล่าง/i.test(parts[1] || "") });
+      }else errors.push(it);
+    }catch(e){ errors.push(key + ": " + e.message); }
+  });
+
+  /* ---------- ขอบเขต + สเกล (ส่วนสูง/กว้างเท่ากันทั้งสองแกน) ---------- */
+  const names = Object.keys(P);
+  const protR = {};                                                  /* รัศมีโพรแทรกเตอร์ (หน่วยพิกัด) = 0.72 × เส้นที่สั้นที่สุดที่ออกจากจุดศูนย์กลาง */
+  items.filter(i => i.t === "prot").forEach(i => {
+    const O = i.c[0]; let mn = Math.hypot(...dirOf(O, i.c[1]));
+    items.forEach(s => { if(s.t === "seg") s.c.forEach((n, k) => { if(n === O){ [s.c[k - 1], s.c[k + 1]].forEach(o => { if(o && o !== O) mn = Math.min(mn, Math.hypot(...dirOf(O, o))); }); } }); });
+    protR[O + "|" + i.c[1]] = Math.max(0.5, mn * 0.72);
+  });
+  let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
+  const ext = (x, y) => { mnx = Math.min(mnx, x); mxx = Math.max(mxx, x); mny = Math.min(mny, y); mxy = Math.max(mxy, y); };
+  names.forEach(n => ext(P[n][0], P[n][1]));
+  items.forEach(i => {
+    if(i.t === "txt") ext(i.p[0], i.p[1]);
+    if(i.t === "ang" && i.reflex){ const V = P[i.c[1]], m = 0.55 * Math.min(Math.hypot(...dirOf(i.c[1], i.c[0])), Math.hypot(...dirOf(i.c[1], i.c[2]))); ext(V[0] - m, V[1] - m); ext(V[0] + m, V[1] + m); }
+    if(i.t === "prot"){ const R = protR[i.c[0] + "|" + i.c[1]], O = P[i.c[0]]; ext(O[0] - R, O[1] - R); ext(O[0] + R, O[1] + R); }
+  });
+  if(!isFinite(mnx)){ mnx = -1; mxx = 1; mny = -1; mxy = 1; }
+  const xr = mxx - mnx, yr = mxy - mny, pad = 26;
+  const Wp = Wmm * GX_PXMM, Hp = Hmm * GX_PXMM, aw = Math.max(40, Wp - 2 * pad), ah = Math.max(30, Hp - 2 * pad);
+  let u = Math.min(xr > 1e-9 ? aw / xr : Infinity, yr > 1e-9 ? ah / yr : Infinity); if(!isFinite(u)) u = 30;
+  u = Math.min(u, 90);
+  const W = xr * u + 2 * pad, H = yr * u + 2 * pad, ox = pad - mnx * u, oy = pad + mxy * u;
+  const S = q => [ox + q[0] * u, oy - q[1] * u];
+  const R2 = v => Math.round(v * 100) / 100;
+  const FONT = 'font-family="Cambria Math,Times New Roman,Tahoma,serif"';
+  const halo = 'stroke="#fff" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke"';
+  const INK = "#111", back = [], mid = [], front = [], lab = [];
+  const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  const ptsStr = a => a.map(q => R2(q[0]) + " " + R2(q[1])).join("L");
+  const nbr = {};                                                    /* ทิศของเส้นที่ออกจากจุด (พิกัดจอ) ไว้เลือกด้านวางชื่อจุด */
+  const addN = (n, o) => { (nbr[n] || (nbr[n] = [])).push(Math.atan2(S(P[o])[1] - S(P[n])[1], S(P[o])[0] - S(P[n])[0])); };
+
+  items.forEach(it => {
+    try{
+      if(it.t === "seg"){
+        const pl = it.c.map(n => S(P[n]));
+        const arrow = (tip, from) => { const d = unit(from, tip), nx = -d[1], ny = d[0]; return `<path d="M${R2(tip[0])} ${R2(tip[1])}l${R2(-11 * d[0] + 3.6 * nx)} ${R2(-11 * d[1] + 3.6 * ny)}l${R2(-7.2 * nx)} ${R2(-7.2 * ny)}z" fill="${INK}" stroke="none"/>`; };
+        if(it.fill) back.push(`<path d="M${ptsStr(pl)}Z" fill="#eef3fa" stroke="none"/>`);
+        mid.push(`<path d="M${ptsStr(pl)}${it.closed ? "Z" : ""}" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"${it.dash ? ' stroke-dasharray="7 5"' : ""}/>`);
+        if(it.arrE) mid.push(arrow(pl[pl.length - 1], pl[pl.length - 2]));
+        if(it.arrS) mid.push(arrow(pl[0], pl[1]));
+        it.c.forEach((n, k) => { if(k > 0) addN(n, it.c[k - 1]); if(k < it.c.length - 1) addN(n, it.c[k + 1]); });
+        if(it.closed){ addN(it.c[0], it.c[it.c.length - 1]); addN(it.c[it.c.length - 1], it.c[0]); }
+        for(let k = 0; k < it.c.length - (it.closed ? 0 : 1); k++){            /* จุดที่อยู่บนเส้นนี้ (เช่น จุดตัด) ถือว่ามีเส้นผ่านทั้งสองทิศ */
+          const a = it.c[k], b = it.c[(k + 1) % it.c.length], pa = P[a], pb = P[b], dx = pb[0] - pa[0], dy = pb[1] - pa[1], q2 = dx * dx + dy * dy;
+          if(q2 < 1e-12) continue;
+          names.forEach(n => {
+            if(n === a || n === b) return;
+            const p = P[n], t = ((p[0] - pa[0]) * dx + (p[1] - pa[1]) * dy) / q2, cr = Math.abs((p[0] - pa[0]) * dy - (p[1] - pa[1]) * dx) / Math.sqrt(q2);
+            if(t > 1e-6 && t < 1 - 1e-6 && cr < 1e-6 * Math.max(1, Math.sqrt(q2))){ addN(n, a); addN(n, b); }
+          });
+        }
+        if(it.label){ const a = pl[0], b = pl[pl.length - 1], k = pl.length === 2 && (it.arrE || it.arrS) ? 0.8 : 0.5, mx = a[0] + (b[0] - a[0]) * k, my = a[1] + (b[1] - a[1]) * k, d = unit(a, b); let nx = -d[1], ny = d[0]; if(ny > 0){ nx = -nx; ny = -ny; }
+          lab.push(`<text x="${R2(mx + nx * 11)}" y="${R2(my + ny * 11 + 5)}" text-anchor="middle" font-size="16" ${FONT} ${halo}>${gxText(it.label)}</text>`); }
+      }else if(it.t === "ang"){
+        const V = S(P[it.c[1]]), A = S(P[it.c[0]]), B = S(P[it.c[2]]);
+        const a1 = Math.atan2(-(A[1] - V[1]), A[0] - V[0]), a2 = Math.atan2(-(B[1] - V[1]), B[0] - V[0]);   /* มุมแบบคณิตศาสตร์ (y ขึ้น) */
+        let d = ((a2 - a1 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;                                            /* ผลต่างสั้นสุด −π..π */
+        if(Math.abs(Math.abs(d) - Math.PI) < 1e-6) d = Math.PI;
+        let sw = d; if(it.reflex) sw = d > 0 ? d - 2 * Math.PI : d + 2 * Math.PI;
+        const deg = Math.abs(sw) * 180 / Math.PI, minL = Math.min(Math.hypot(A[0] - V[0], A[1] - V[1]), Math.hypot(B[0] - V[0], B[1] - V[1]));
+        const r0 = Math.max(12, Math.min(30, minL * 0.3)), rOut = r0 + (it.n - 1) * 4.5;
+        const pAt = (r, a) => [V[0] + r * Math.cos(a), V[1] - r * Math.sin(a)];
+        const arc = r => { const s = pAt(r, a1), e = pAt(r, a1 + sw); return `M${R2(s[0])} ${R2(s[1])}A${R2(r)} ${R2(r)} 0 ${Math.abs(sw) > Math.PI ? 1 : 0} ${sw > 0 ? 0 : 1} ${R2(e[0])} ${R2(e[1])}`; };
+        const right = !it.reflex && !it.arc && Math.abs(deg - 90) < 0.6;
+        (nbr[it.c[1]] || (nbr[it.c[1]] = [])).push(-(a1 + sw / 2));            /* ด้านที่มีส่วนโค้ง/ป้ายมุม ถือว่าไม่ว่าง ไว้เลือกด้านวางชื่อจุดยอด */
+        if(it.fill){ const s = pAt(rOut + 1, a1), e = pAt(rOut + 1, a1 + sw); back.push(`<path d="M${R2(V[0])} ${R2(V[1])}L${R2(s[0])} ${R2(s[1])}A${R2(rOut + 1)} ${R2(rOut + 1)} 0 ${Math.abs(sw) > Math.PI ? 1 : 0} ${sw > 0 ? 0 : 1} ${R2(e[0])} ${R2(e[1])}Z" fill="#cfdff2" stroke="none"/>`); }
+        if(right){
+          const s = Math.min(13, minL * 0.4), u1 = unit(V, A), u2 = unit(V, B);
+          front.push(`<path d="M${R2(V[0] + s * u1[0])} ${R2(V[1] + s * u1[1])}L${R2(V[0] + s * (u1[0] + u2[0]))} ${R2(V[1] + s * (u1[1] + u2[1]))}L${R2(V[0] + s * u2[0])} ${R2(V[1] + s * u2[1])}" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="miter"/>`);
+        }else for(let k = 0; k < it.n; k++) front.push(`<path d="${arc(r0 + k * 4.5)}" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>`);
+        if(it.label){
+          const am = a1 + sw / 2, c = Math.cos(am), s = -Math.sin(am), w = gxTxtW(it.label);
+          let rl = (right ? Math.max(rOut, 13) : rOut) + 6 + (w / 2) * Math.abs(c) + 7 * Math.abs(s);
+          const sh = Math.sin(Math.min(Math.abs(sw), Math.PI) / 2); if(sh > 0.05 && sh < 0.9) rl = Math.max(rl, Math.min(10 / sh, minL * 0.92));
+          lab.push(`<text x="${R2(V[0] + c * rl)}" y="${R2(V[1] + s * rl + 5)}" text-anchor="middle" font-size="16" ${FONT} ${halo}>${gxText(it.label)}</text>`);
+        }
+      }else if(it.t === "tk" || it.t === "pm"){
+        const a = S(P[it.c[0]]), b = S(P[it.c[1]]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = unit(a, b), nx = -d[1], ny = d[0];
+        for(let k = 0; k < it.n; k++){
+          const o = (k - (it.n - 1) / 2) * (it.t === "tk" ? 4.5 : 6), cx = mx + d[0] * o, cy = my + d[1] * o;
+          front.push(it.t === "tk"
+            ? `<path d="M${R2(cx + nx * 5)} ${R2(cy + ny * 5)}L${R2(cx - nx * 5)} ${R2(cy - ny * 5)}" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`
+            : `<path d="M${R2(cx - d[0] * 3.5 + nx * 4.5)} ${R2(cy - d[1] * 3.5 + ny * 4.5)}L${R2(cx + d[0] * 3.5)} ${R2(cy + d[1] * 3.5)}L${R2(cx - d[0] * 3.5 - nx * 4.5)} ${R2(cy - d[1] * 3.5 - ny * 4.5)}" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+        }
+      }else if(it.t === "txt"){
+        const q = S(it.p); lab.push(`<text x="${R2(q[0])}" y="${R2(q[1] + 5)}" text-anchor="middle" font-size="16" ${FONT} ${halo}>${gxText(it.text)}</text>`);
+      }else if(it.t === "prot"){
+        const O = S(P[it.c[0]]), R = protR[it.c[0] + "|" + it.c[1]] * u, base = Math.atan2(-(S(P[it.c[1]])[1] - O[1]), S(P[it.c[1]])[0] - O[0]), sg = it.flip ? -1 : 1;
+        const at = (r, phi) => { const a = base + sg * phi * Math.PI / 180; return [O[0] + r * Math.cos(a), O[1] - r * Math.sin(a)]; };
+        const e0 = at(R, 0), e1 = at(R, 180), bl = at(R + 7, 0), br = at(R + 7, 180);
+        back.push(`<path d="M${R2(bl[0])} ${R2(bl[1])}L${R2(br[0])} ${R2(br[1])}L${R2(e1[0])} ${R2(e1[1])}A${R2(R)} ${R2(R)} 0 0 ${sg > 0 ? 1 : 0} ${R2(e0[0])} ${R2(e0[1])}Z" fill="#e4eef9" fill-opacity=".55" stroke="#4a6580" stroke-width="1"/>`);
+        let tk = "", nums = "";
+        const step = R >= 80 ? 1 : 2;
+        for(let g = 0; g <= 180; g += step){
+          const len = g % 10 === 0 ? 8 : g % 5 === 0 ? 5.5 : 3, a = at(R, g), b = at(R - len, g); tk += `M${R2(a[0])} ${R2(a[1])}L${R2(b[0])} ${R2(b[1])}`;
+          if(g % 10 === 0){
+            const o = at(R - 14, g), n2 = at(R - 25, g), fs = R >= 70 ? 9 : 7.5;
+            nums += `<text x="${R2(o[0])}" y="${R2(o[1] + fs * 0.35)}" text-anchor="middle" font-size="${fs}" fill="#2d4258" font-family="Tahoma,sans-serif">${g}</text>`;
+            if(R >= 70) nums += `<text x="${R2(n2[0])}" y="${R2(n2[1] + 3)}" text-anchor="middle" font-size="7.5" fill="#6a7f94" font-family="Tahoma,sans-serif">${180 - g}</text>`;
+          }
+        }
+        back.push(`<path d="${tk}" stroke="#2d4258" stroke-width=".8" fill="none"/>${nums}<circle cx="${R2(O[0])}" cy="${R2(O[1])}" r="2" fill="none" stroke="#2d4258" stroke-width=".8"/>`);
+      }
+    }catch(e){ errors.push(e.message); }
+  });
+
+  /* ---------- จุด + ชื่อจุด (ชื่ออยู่ด้านที่ว่างที่สุดรอบจุด) ---------- */
+  const dots = [];
+  names.forEach(n => {
+    if(hide[n]) return;
+    const q = S(P[n]); if(!tips[n]) dots.push(`<circle cx="${R2(q[0])}" cy="${R2(q[1])}" r="3.4" fill="${INK}"/>`);
+    const an = (nbr[n] || []).map(a => Math.atan2(Math.sin(a), Math.cos(a))).sort((a, b) => a - b);
+    let dir;
+    if(!an.length) dir = -Math.PI / 4;
+    else{ let bg = -1, bc = 0; an.forEach((a, i) => { const nx = i + 1 < an.length ? an[i + 1] : an[0] + 2 * Math.PI, g = nx - a; if(g > bg + 1e-9){ bg = g; bc = a + g / 2; } }); dir = bc; }
+    const dx = Math.cos(dir), dy = Math.sin(dir), w = gxTxtW(n), off = (tips[n] ? 9 : 6) + (w / 2) * Math.abs(dx) + 7 * Math.abs(dy);
+    lab.push(`<text x="${R2(q[0] + dx * off)}" y="${R2(q[1] + dy * off + 5)}" text-anchor="middle" font-size="16" ${FONT} ${halo}>${gxText(n)}</text>`);
+  });
+  if(errors.length) lab.push(`<text x="4" y="${R2(H - 3)}" font-size="11" fill="#888" font-family="Tahoma,sans-serif">⚠ ${escH(errors[0]).slice(0, 70)}</text>`);
+  const wmm = W / GX_PXMM, hmm = H / GX_PXMM;
+  return { svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${R2(W)} ${R2(H)}" preserveAspectRatio="xMidYMid meet" style="width:calc(${R2(wmm)}mm*var(--s,1)); max-width:100%; height:auto;" role="img" aria-label="รูปมุมประกอบโจทย์">${back.join("")}${mid.join("")}${front.join("")}${dots.join("")}${lab.join("")}</svg>`, w:wmm, h:hmm, errors };
+}
+
 const exFmt = (t, g) => {
   const gs = [];
-  t = String(t).replace(/\[\[\s*G\s*[:：]([\s\S]*?)\]\]/gi, (m, sp) => { gs.push(sp); return "\uE000" + (gs.length - 1) + "\uE001"; });
+  t = String(t).replace(/\[\[\s*([GA])\s*[:：]([\s\S]*?)\]\]/gi, (m, k, sp) => { gs.push({ sp, k:k.toUpperCase() }); return "\uE000" + (gs.length - 1) + "\uE001"; });
   const h = escH(pdFixMath(pdAr(t)))
     .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
     .replace(/\s*\/\/\s*/g, "<br>")
     .replace(/\[_{2,}\]/g, '<span class="bl"></span>');
-  return h.replace(/(?:<br>)?\s*\uE000(\d+)\uE001\s*(?:<br>)?/g, (m, i) => gxHtml(gs[+i], g, gs.length));
+  return h.replace(/(?:<br>)?\s*\uE000(\d+)\uE001\s*(?:<br>)?/g, (m, i) => gxHtml(gs[+i].sp, g, gs.length, gs[+i].k));
 };
 const EX_GRIN = '<i class="gx"><b>x</b></i><i class="gy"><b>y</b></i><i class="tx"></i><i class="ty"></i>';
 function exAnsHtml(it, g){
@@ -5945,7 +6240,7 @@ registerTool({
       if(e.target.id === "mgFile"){ const fl = [...e.target.files]; e.target.value = ""; mgAdd(fl); return; }
       if(mgInput(e) || grpEdit(e)) return;
       const f = e.target.closest("select[data-ef]"); if(f){ EX.v[f.dataset.ef] = f.value; exSave(); layRefresh(f.dataset.ef);
-        if(f.dataset.ef === "gmode"){ const on = f.value !== "none", w = $("#exGaWrap", v), h = $("#exGHint", v); if(w) w.style.display = on && exAnsOn() ? "" : "none"; if(h) h.style.display = on ? "" : "none"; } }
+        if(f.dataset.ef === "gmode" || f.dataset.ef === "amode") exFigUi(v); }
     });
     v.addEventListener("click", e=>{
       if(mgClick(e)) return;
@@ -5953,7 +6248,7 @@ registerTool({
       if(ag){
         EX.v.ansGen = ag.dataset.eag === "no" ? "no" : "yes"; exSave();
         v.querySelectorAll("[data-eag]").forEach(b => { const on = b === ag; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-        const w = $("#exGaWrap", v); if(w) w.style.display = (EX.v.gmode || "none") !== "none" && exAnsOn() ? "" : "none";
+        exFigUi(v);
         const pb = $("#exPromptBox", v); if(pb && pb.style.display !== "none"){ const t = exPromptText(); $("#exPrompt", v).value = t; $("#exLen", v).textContent = `${plNum(t.length.toLocaleString("en-US"))} ตัวอักษร`; }
         return;
       }
@@ -8758,7 +9053,7 @@ const WB_PAPER = { plain:"#FFFFFF", lined:"#FFFFFF", grid:"#FFFFFF", dots:"#FFFF
 const WB_MODES = [["auto","🤖 อัตโนมัติ"],["pen","🔒 ปิดนิ้ววาด"],["all","👆 นิ้วก็วาดได้"]];
 const WB_HOLD_MS = 600, WB_HOLD_R = 6;   // หยุดค้างกี่ ms / ขยับไม่เกินกี่ px ถึงนับว่า "หยุด"
 const WB_TOOLS = ["pen","hl","er","eo","ob"];
-const WB_ICO = { pen:"✏️", hl:"🖍️", er:"🧽", eo:"🧹", ob:"🖐️" };
+const WB_ICO = { pan:"✋", pen:"✏️", hl:"🖍️", er:"🧽", eo:"🧹", ob:"🖐️" };
 
 const WB_CSS = `
 #view-tool-board,.wb-root{--c-main:#8B5CF6; --c-bg:#EFE9FE; --c-ink:#5B2FC9; --c-sh:rgba(139,92,246,.6); --c-on:#fff;}
@@ -8766,6 +9061,10 @@ const WB_CSS = `
 .wb-bar{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:8px 10px; background:#fff; color:#1B2233; border:1.5px solid #E1E7F3; border-radius:18px; box-shadow:0 10px 22px -20px rgba(27,34,51,.5);}
 .wb-grp{display:flex; align-items:center; gap:6px; flex-wrap:wrap;}
 .wb-lab{font-size:12.5px; font-weight:700; opacity:.65;}
+.wb-sec{display:none;}
+.wb-sec.open{display:flex;}
+.wb-dk{flex-direction:column; gap:1px; min-height:48px; min-width:64px; padding:4px 10px; font-size:20px; line-height:1.1;}
+.wb-dk span{font-size:11.5px;}
 .wb-b{display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:40px; min-width:40px; padding:0 11px; border-radius:12px; border:1.5px solid #E1E7F3; background:#fff; color:inherit; font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:background .15s, color .15s, border-color .15s, transform .1s;}
 .wb-b span{font-size:13px;}
 .wb-b:active{transform:scale(.95);}
@@ -8804,6 +9103,19 @@ html[data-theme="dark"] .wb-b.on,html[data-theme="black"] .wb-b.on{background:va
 html[data-theme="dark"] .wb-sw,html[data-theme="black"] .wb-sw{border-color:#1d2233; box-shadow:0 0 0 1.5px #3a4466;}
 html[data-theme="dark"] .wb-sw.on,html[data-theme="black"] .wb-sw.on{box-shadow:0 0 0 3px var(--c-main);}
 html[data-theme="dark"] .wb-stage,html[data-theme="black"] .wb-stage{border-color:#2c3450;}
+.wb-scroll{position:relative;}
+.wb-root.full .wb-scroll{position:absolute; inset:0;}
+.wb-scroll.doc{overflow:auto; height:68vh; height:68dvh; min-height:340px; max-height:920px; border-radius:20px; border:1.5px solid #E1E7F3; background:#7D8597; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;}
+html.mode-pc .wb-scroll.doc{height:72vh; height:72dvh;}
+.wb-root.full .wb-scroll.doc{height:auto; min-height:0; max-height:none; border:none; border-radius:0;}
+.wb-scroll.doc .wb-stage{margin:0 auto; border:none; border-radius:0; overflow:hidden; min-height:0; max-height:none; box-shadow:0 6px 24px rgba(0,0,0,.35); transform-origin:0 0;}
+.wb-root.full .wb-scroll.doc .wb-stage{position:relative; inset:auto;}
+.wb-top.pan{cursor:grab;}
+.wb-b[hidden]{display:none;}
+.wb-pdfname{font-size:12.5px; font-weight:600; max-width:min(52vw,360px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.8;}
+.wb-pg{width:58px;}
+.wb-zv{min-width:48px; text-align:center; font-size:13px; font-weight:700;}
+html[data-theme="dark"] .wb-scroll.doc,html[data-theme="black"] .wb-scroll.doc{border-color:#2c3450; background:#454c60;}
 `;
 (function(){
   if($("#wbCss")) return;
@@ -8812,7 +9124,7 @@ html[data-theme="dark"] .wb-stage,html[data-theme="black"] .wb-stage{border-colo
 
 const WB = { root:null, stage:null, bgc:null, bgx:null, dcv:null, dx:null, base:null, bx:null, ph:null,
   w:0, h:0, d:1, strokes:[], hist:[], future:[], open:false, fsReq:false, cur:null, raf:0, pendSize:false, full:false, saveT:0, statT:0,
-  tool:"pen", color:WB_COLORS[0], size:4, bg:"plain", mode:"auto", penSeen:false, snap:true, cubeAuto:true, selId:null, an:null, pr:{ n:3, a:4, h:6, m:true }, prT:0, shT:0 };
+  tool:"pen", color:WB_COLORS[0], size:4, bg:"plain", mode:"auto", penSeen:false, snap:true, cubeAuto:true, selId:null, an:null, pr:{ n:3, a:4, h:6, m:true }, prT:0, shT:0, pt:{ on:false, x:0, y:0, r:150, a:0 }, rl:{ on:false, x:0, y:0, len:320, a:0 } };
 const el = {};
 
 /* ---------- เก็บ/โหลด (localStorage) ---------- */
@@ -8827,6 +9139,20 @@ function wbLoad(){
     WB.penSeen = !!j.penSeen;
     if(typeof j.snap === "boolean") WB.snap = j.snap;
     if(typeof j.cubeAuto === "boolean") WB.cubeAuto = j.cubeAuto;
+    if(j.pt && typeof j.pt === "object"){
+      const t = j.pt, ok = v => typeof v === "number" && isFinite(v);
+      WB.pt.on = t.on === true;
+      if(ok(t.x) && ok(t.y)){ WB.pt.x = t.x; WB.pt.y = t.y; }
+      if(ok(t.r) && t.r >= 40 && t.r <= 2000) WB.pt.r = t.r;
+      if(ok(t.a)) WB.pt.a = t.a;
+    }
+    if(j.rl && typeof j.rl === "object"){
+      const t = j.rl, ok = v => typeof v === "number" && isFinite(v);
+      WB.rl.on = t.on === true;
+      if(ok(t.x) && ok(t.y)){ WB.rl.x = t.x; WB.rl.y = t.y; }
+      if(ok(t.len) && t.len >= 100 && t.len <= 3000) WB.rl.len = t.len;
+      if(ok(t.a)) WB.rl.a = t.a;
+    }
     if(j.pr && typeof j.pr === "object"){
       const p = j.pr;
       if(Number.isInteger(p.n) && p.n >= 3 && p.n <= 8) WB.pr.n = p.n;
@@ -8839,10 +9165,11 @@ function wbLoad(){
 }
 function wbSave(){
   clearTimeout(WB.saveT);
+  if(WB.doc) wbDocPersist();
   WB.saveT = setTimeout(() => {
-    const base = { tool:WB.tool, color:WB.color, size:WB.size, bg:WB.bg, mode:WB.mode, penSeen:WB.penSeen, snap:WB.snap, cubeAuto:WB.cubeAuto, pr:WB.pr };
+    const base = { tool:WB.tool, color:WB.color, size:WB.size, bg:WB.bg, mode:WB.mode, penSeen:WB.penSeen, snap:WB.snap, cubeAuto:WB.cubeAuto, pr:WB.pr, pt:WB.pt, rl:WB.rl };
     try{
-      let s = JSON.stringify(Object.assign({ s:WB.strokes }, base));
+      let s = JSON.stringify(Object.assign({ s:(WB.doc ? (WB.blank ? WB.blank.strokes : []) : WB.strokes) }, base));
       if(s.length > 3000000) s = JSON.stringify(base);   // เส้นเยอะเกินพื้นที่เก็บ — เก็บแค่ค่าตั้ง
       localStorage.setItem(WB_KEY, s);
     }catch(_){}
@@ -8893,6 +9220,7 @@ function wbDraw(x, s){
   wbTail(x, s);
 }
 function wbPaper(x, w, h, k){
+  if(WB.doc){ x.save(); x.fillStyle = "#FFFFFF"; x.fillRect(0, 0, w, h); if(WB.doc.bmp) x.drawImage(WB.doc.bmp, 0, 0, w, h); x.restore(); return; }
   x.save();
   x.fillStyle = WB_PAPER[k]; x.fillRect(0, 0, w, h);
   x.lineWidth = 1;
@@ -8923,6 +9251,8 @@ function wbShow(live){
   x.save(); x.setTransform(1,0,0,1,0,0); x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
   x.clearRect(0, 0, WB.dcv.width, WB.dcv.height); x.drawImage(WB.base, 0, 0);
   x.restore();
+  if(WB.pt.on) wbProDraw(x, true);
+  if(WB.rl.on) wbRlDraw(x, true);
   if(live) wbShapeDraw(x, live);
   { const sp = live || wbSel(); if(sp && sp.t === "prism" && sp.m) wbPrismCard(x, sp); }
   if(WB.tool === "ob"){ const c = live || wbSel(); if(c) wbObOverlay(x, c); }
@@ -8931,13 +9261,216 @@ function wbSize(){
   if(!WB.stage) return;
   const r = WB.stage.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height);
   if(w < 20 || h < 20) return;
-  const d = Math.min(window.devicePixelRatio || 1, 2);
+  let d = Math.min(window.devicePixelRatio || 1, 2);
+  if(WB.doc) d = Math.max(.4, Math.min(d, Math.sqrt(8e6 / (w * h))));
   if(w === WB.w && h === WB.h && d === WB.d) return;
+  if(WB.doc) wbDocRescaleTo(w);
   WB.w = w; WB.h = h; WB.d = d;
   [WB.bgc, WB.dcv, WB.base].forEach(c => { c.width = Math.round(w * d); c.height = Math.round(h * d); });
   [WB.bgx, WB.dx, WB.bx].forEach(x => x.setTransform(d, 0, 0, d, 0, 0));
   wbPaper(WB.bgx, w, h, WB.bg);
-  wbRedrawBase(); wbShow();
+  wbProFit(); wbRlFit(); wbRedrawBase(); wbShow();
+  if(WB.doc) wbDocRenderSoon();
+}
+
+/* ---------- ไม้โปรแทรกเตอร์ (ครึ่งวงกลม · วางทับกระดาน ลากย้าย/หมุน/ย่อขยายได้ · วาดเส้นผ่านได้ตามปกติ) ---------- */
+function wbProFit(center){
+  const p = WB.pt; if(!WB.w) return;
+  p.r = Math.max(60, Math.min(p.r, WB.w / 2 - 44, WB.h - 70));
+  if(center || (!p.x && !p.y)){ p.x = wbVC()[0]; p.y = WB.doc ? wbVC()[1] + wbVis().h * .12 : Math.min(WB.h - 56, WB.h * .62); p.a = center ? 0 : p.a; }
+  p.x = Math.max(p.r + 30, Math.min(p.x, WB.w - p.r - 30));
+  p.y = Math.max(p.r + 8, Math.min(p.y, WB.h - 52));
+}
+function wbProPt(lx, ly){ const p = WB.pt, c = Math.cos(p.a), s = Math.sin(p.a); return [p.x + lx * c - ly * s, p.y + lx * s + ly * c]; }
+function wbProHandles(){ const r = WB.pt.r; return { mv:wbProPt(0, 40), rot:wbProPt(r + 30, 0), sz:wbProPt(-(r + 30), 0) }; }
+function wbProDraw(x, handles){
+  const p = WB.pt, r = p.r, dk = WB.bg === "board";
+  const ink = dk ? "#EDE8FF" : "#1d1d1b", fill = dk ? "rgba(190,170,255,.16)" : "rgba(247,244,214,.72)";
+  const st = Math.max(3, r * .018), PI = Math.PI;
+  const R1 = r * .83, R2 = r * .73, r0 = r * .118;      // วงสเกลนอก / วงสเกลใน / ครึ่งวงกลมเล็กกลางไม้
+  x.save();
+  x.translate(p.x, p.y); x.rotate(p.a);
+  x.lineCap = "butt"; x.lineJoin = "round"; x.strokeStyle = ink; x.fillStyle = ink;
+  /* ตัวไม้: ครึ่งวงกลม + แถบขอบล่างบางๆ */
+  x.beginPath(); x.moveTo(-r, st); x.lineTo(-r, 0); x.arc(0, 0, r, PI, PI * 2, false); x.lineTo(r, st); x.closePath();
+  x.fillStyle = fill; x.fill();
+  x.lineWidth = Math.max(.8, r * .003); x.globalAlpha = .55; x.stroke(); x.globalAlpha = 1;
+  /* ขีดองศาถี่ๆ ริมนอก (ทุก 1° · ยาวขึ้นทุก 5° และ 10°) */
+  const minor = r * PI / 180 < 1.4 ? 5 : 1;
+  x.fillStyle = ink;
+  x.lineWidth = Math.max(.6, r * .0016); x.beginPath();
+  for(let v = 0; v <= 180; v += minor){
+    const a = -v * PI / 180, c = Math.cos(a), sn = Math.sin(a), L = v % 10 === 0 ? .1 : v % 5 === 0 ? .07 : .045;
+    x.moveTo(c * r, sn * r); x.lineTo(c * r * (1 - L), sn * r * (1 - L));
+  }
+  x.stroke();
+  /* วงสเกลนอก (เว้นช่องไว้ให้เลข 90) และวงสเกลใน */
+  const gap = 5.5 * PI / 180;
+  x.lineWidth = Math.max(1, r * .0028);
+  x.beginPath(); x.arc(0, 0, R1, PI, PI * 1.5 - gap, false); x.moveTo(Math.cos(-PI / 2 + gap) * R1, Math.sin(-PI / 2 + gap) * R1); x.arc(0, 0, R1, PI * 1.5 + gap, PI * 2, false); x.stroke();
+  x.beginPath(); x.arc(0, 0, R2, PI, PI * 2, false); x.stroke();
+  /* ขีดเล็กตัดวงทุก 10° */
+  x.beginPath(); x.lineWidth = Math.max(.8, r * .002);
+  for(let v = 10; v <= 170; v += 10){
+    const a = -v * PI / 180, c = Math.cos(a), sn = Math.sin(a);
+    if(v !== 90){ x.moveTo(c * (R1 - r * .016), sn * (R1 - r * .016)); x.lineTo(c * (R1 + r * .016), sn * (R1 + r * .016)); }
+    x.moveTo(c * (R2 - r * .016), sn * (R2 - r * .016)); x.lineTo(c * (R2 + r * .016), sn * (R2 + r * .016));
+  }
+  x.stroke();
+  /* เส้นรัศมีทุก 10° จากครึ่งวงกลมเล็กไปถึงวงสเกลใน */
+  x.beginPath(); x.lineWidth = Math.max(.8, r * .0024);
+  for(let v = 10; v <= 170; v += 10){
+    const a = -v * PI / 180, c = Math.cos(a), sn = Math.sin(a);
+    x.moveTo(c * r0, sn * r0); x.lineTo(c * R2, sn * R2);
+  }
+  x.stroke();
+  /* ครึ่งวงกลมเล็กตรงกลาง + แกนกลาง + เส้นฐาน */
+  x.beginPath(); x.arc(0, 0, r0, PI, PI * 2, false); x.lineWidth = Math.max(1, r * .003); x.stroke();
+  x.beginPath(); x.moveTo(0, st); x.lineTo(0, -R2); x.moveTo(-r, 0); x.lineTo(r, 0); x.lineWidth = Math.max(1, r * .003); x.stroke();
+  /* ตัวเลข: สเกลนอก 0→180 จากซ้ายไปขวา · สเกลใน 180→0 */
+  const fs = Math.max(9, Math.round(r * .05));
+  x.font = "400 " + fs + "px 'Helvetica Neue',Arial,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  const lab = (t, deg, rad) => {
+    const a = -deg * PI / 180;
+    x.save(); x.translate(Math.cos(a) * rad, Math.sin(a) * rad); x.rotate(a + PI / 2); x.fillText(t, 0, 0); x.restore();
+  };
+  /* เลขปลายสุด 0 / 180: เขียนแนวนอนวางเหนือเส้นฐาน (ไม่เอียงตามส่วนโค้ง) เพื่อไม่ให้เบียดกับ 10 / 170 */
+  const labH = (t, deg, rad) => {
+    x.save(); x.textBaseline = "alphabetic";
+    x.fillText(t, Math.cos(-deg * PI / 180) * rad, -r * .022); x.restore();
+  };
+  for(let v = 0; v <= 180; v += 10){
+    if(v === 90) continue;
+    if(v === 0 || v === 180){ labH(String(180 - v), v, r * .872); labH(String(v), v, r * .782); continue; }
+    lab(180 - v, v, r * .875);
+    lab(v, v, r * .775);
+  }
+  x.font = "400 " + Math.max(12, Math.round(r * .085)) + "px 'Helvetica Neue',Arial,sans-serif";
+  x.fillText("90", 0, -R1);
+  x.restore();
+  if(!handles) return;
+  const h = wbProHandles();
+  x.save(); x.lineCap = "round"; x.lineJoin = "round";
+  [[h.mv, 0], [h.rot, 1], [h.sz, 2]].forEach(([q, k]) => {
+    x.beginPath(); x.arc(q[0], q[1], 17, 0, 6.2832); x.fillStyle = "#8B5CF6"; x.fill(); x.lineWidth = 2; x.strokeStyle = "#fff"; x.stroke();
+    x.beginPath(); x.strokeStyle = "#fff"; x.lineWidth = 2;
+    const ch = (px, py, dx, dy) => { const qx = -dy, qy = dx; x.moveTo(px - 4 * dx + 4 * qx, py - 4 * dy + 4 * qy); x.lineTo(px, py); x.lineTo(px - 4 * dx - 4 * qx, py - 4 * dy - 4 * qy); };
+    if(k === 0){
+      x.moveTo(q[0] - 9, q[1]); x.lineTo(q[0] + 9, q[1]); x.moveTo(q[0], q[1] - 9); x.lineTo(q[0], q[1] + 9);
+      ch(q[0] + 9, q[1], 1, 0); ch(q[0] - 9, q[1], -1, 0); ch(q[0], q[1] + 9, 0, 1); ch(q[0], q[1] - 9, 0, -1);
+    }else if(k === 1){
+      x.arc(q[0], q[1], 8, -2.4, 1.0); const ex = q[0] + 8 * Math.cos(1.0), ey = q[1] + 8 * Math.sin(1.0); ch(ex, ey, -Math.sin(1.0), Math.cos(1.0));
+    }else{
+      x.moveTo(q[0] - 7, q[1] + 7); x.lineTo(q[0] + 7, q[1] - 7);
+      ch(q[0] + 7, q[1] - 7, .7071, -.7071); ch(q[0] - 7, q[1] + 7, -.7071, .7071);
+    }
+    x.stroke();
+  });
+  x.restore();
+}
+function wbProPick(e){
+  if(!WB.pt.on || !WB.dcv) return null;
+  const rc = WB.dcv.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top, h = wbProHandles();
+  for(const k of ["mv", "rot", "sz"]) if(Math.hypot(x - h[k][0], y - h[k][1]) <= 24) return { mode:k, x, y };
+  return null;
+}
+function wbProMove(e){
+  const c = WB.cur, rc = WB.rect, x = e.clientX - rc.left, y = e.clientY - rc.top, o = c.o, p = WB.pt;
+  if(c.mode === "mv"){ p.x = o.x + x - c.sx; p.y = o.y + y - c.sy; }
+  else if(c.mode === "rot") p.a = Math.atan2(y - o.y, x - o.x);
+  else p.r = Math.hypot(x - o.x, y - o.y) - 30;
+  wbProFit();
+  if(!WB.raf) WB.raf = requestAnimationFrame(() => { WB.raf = 0; if(WB.cur && WB.cur.pro) wbShow(); });
+}
+
+/* ---------- ไม้บรรทัด (ลากย้าย/หมุน/ยืดได้ · เริ่มวาดชิดขอบ = ได้เส้นตรงพร้อมบอกความยาว) ----------
+   สเกล: 1 หน่วย (ซม.) = 32px เท่ากับ 1 ช่องของพื้นหลังตาราง — เป็นสเกลบนกระดาน ไม่ใช่เซนติเมตรจริงบนจอ */
+const WB_CM = 32, WB_RL_H = 64, WB_RL_PAD = 12;
+function wbRlFit(center){
+  const p = WB.rl; if(!WB.w) return;
+  p.len = Math.max(4 * WB_CM, Math.min(p.len, 3000));
+  if(center || (!p.x && !p.y)){
+    p.x = wbVC()[0]; p.y = wbVC()[1] - WB_RL_H / 2; p.a = 0;
+    p.len = Math.max(4 * WB_CM, Math.min(10 * WB_CM, wbVis().w - 130));
+  }
+  p.x = Math.max(20, Math.min(p.x, WB.w - 20));
+  p.y = Math.max(10, Math.min(p.y, WB.h - 40));
+}
+function wbRlPt(lx, ly){ const p = WB.rl, c = Math.cos(p.a), s = Math.sin(p.a); return [p.x + lx * c - ly * s, p.y + lx * s + ly * c]; }
+function wbRlLocal(x, y){ const p = WB.rl, c = Math.cos(p.a), s = Math.sin(p.a), dx = x - p.x, dy = y - p.y; return [dx * c + dy * s, -dx * s + dy * c]; }
+function wbRlHandles(){ const h = WB.rl.len / 2 + WB_RL_PAD + 22, m = WB_RL_H / 2; return { mv:wbRlPt(0, 44), rot:wbRlPt(h, m), sz:wbRlPt(-h, m) }; }
+function wbRlDraw(x, handles){
+  const p = WB.rl, half = p.len / 2, dk = WB.bg === "board";
+  const ink = dk ? "#E6FBF4" : "#1d1d1b";
+  x.save();
+  x.translate(p.x, p.y); x.rotate(p.a);
+  x.fillStyle = dk ? "rgba(160,230,210,.18)" : "rgba(214,236,247,.74)";
+  x.fillRect(-half - WB_RL_PAD, 0, p.len + WB_RL_PAD * 2, WB_RL_H);
+  x.strokeStyle = ink; x.fillStyle = ink; x.lineWidth = 1;
+  x.strokeRect(-half - WB_RL_PAD, 0, p.len + WB_RL_PAD * 2, WB_RL_H);
+  x.font = "600 11px 'Helvetica Neue',Arial,sans-serif"; x.textAlign = "center"; x.textBaseline = "top";
+  x.beginPath();
+  const n = Math.floor(p.len / WB_CM * 10 + .001);
+  for(let i = 0; i <= n; i++){
+    const X = -half + i * WB_CM / 10;
+    x.moveTo(X, 0); x.lineTo(X, i % 10 === 0 ? 14 : i % 5 === 0 ? 10 : 6);
+    if(i % 10 === 0) x.fillText(String(i / 10), X, 16);
+  }
+  x.stroke();
+  const deg = ((Math.round(-p.a * 180 / Math.PI) % 180) + 180) % 180;
+  x.textBaseline = "bottom"; x.fillText(deg + "°", half - 18, WB_RL_H - 5);
+  x.restore();
+  if(!handles) return;
+  const h = wbRlHandles();
+  x.save(); x.textAlign = "center"; x.textBaseline = "middle"; x.font = "700 17px Arial,sans-serif";
+  [[h.mv, "✥"], [h.rot, "⟳"], [h.sz, "⤢"]].forEach(([q, t]) => {
+    x.beginPath(); x.arc(q[0], q[1], 16, 0, 6.2832); x.fillStyle = "#0F9D8A"; x.fill(); x.lineWidth = 2; x.strokeStyle = "#fff"; x.stroke();
+    x.fillStyle = "#fff"; x.fillText(t, q[0], q[1] + 1);
+  });
+  x.restore();
+}
+function wbRlPick(e){
+  if(!WB.rl.on || !WB.dcv) return null;
+  const rc = WB.dcv.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top, h = wbRlHandles();
+  for(const k of ["mv", "rot", "sz"]) if(Math.hypot(x - h[k][0], y - h[k][1]) <= 20) return { mode:k, x, y };
+  return null;
+}
+function wbRlMove(e){
+  const c = WB.cur, rc = WB.rect, x = e.clientX - rc.left, y = e.clientY - rc.top, o = c.o, p = WB.rl;
+  if(c.mode === "mv"){ p.x = o.x + x - c.sx; p.y = o.y + y - c.sy; }
+  else{
+    const piv = [o.x - Math.sin(o.a) * WB_RL_H / 2, o.y + Math.cos(o.a) * WB_RL_H / 2];   // จุดกลางไม้ = จุดหมุน
+    if(c.mode === "rot"){
+      let a = Math.atan2(y - piv[1], x - piv[0]);
+      const step = Math.PI / 12, near = Math.round(a / step) * step;
+      if(Math.abs(a - near) < .045) a = near;                 // ดูดเข้ามุมทุก 15°
+      p.a = a; p.x = piv[0] + Math.sin(a) * WB_RL_H / 2; p.y = piv[1] - Math.cos(a) * WB_RL_H / 2;
+    }else p.len = Math.round((Math.hypot(x - piv[0], y - piv[1]) - WB_RL_PAD - 22) * 2 / WB_CM) * WB_CM;
+  }
+  wbRlFit();
+  if(!WB.raf) WB.raf = requestAnimationFrame(() => { WB.raf = 0; if(WB.cur && WB.cur.rl) wbShow(); });
+}
+/* จุดเริ่มเส้นอยู่ชิดขอบบน/ล่างของไม้บรรทัดไหม → คืนข้อมูลขอบที่จะล็อกเส้น */
+function wbRlEdge(x, y, s){
+  if(!WB.rl.on) return null;
+  const [u, v] = wbRlLocal(x, y), half = WB.rl.len / 2;
+  if(Math.abs(u) > half + WB_RL_PAD) return null;
+  const off = (s.t === "hl" ? s.s * 3 + 8 : Math.max(.8, s.s)) / 2;
+  const ev = v >= -22 && v <= 8 ? -off : v >= WB_RL_H - 8 && v <= WB_RL_H + 22 ? WB_RL_H + off : null;
+  if(ev === null) return null;
+  return { v:ev, u:Math.max(-half, Math.min(half, u)) };
+}
+function wbRlLine(e){
+  const c = WB.cur, s = c.s, r = WB.rect, g = c.edge, half = WB.rl.len / 2;
+  const u = Math.max(-half, Math.min(half, wbRlLocal(e.clientX - r.left, e.clientY - r.top)[0]));
+  const pt = q => wbRlPt(q, g.v).map(n => +n.toFixed(1)).concat(1);
+  s.p = Math.abs(u - g.u) < .8 ? [pt(g.u)] : [pt(g.u), pt(u)];
+  wbShow(); wbDraw(WB.dx, s);
+  const t = (Math.abs(u - g.u) / WB_CM).toFixed(1) + " ซม.", q = wbRlPt(u, g.v < 0 ? g.v - 22 : g.v + 22), x = WB.dx;
+  x.save(); x.font = "700 13px Arial,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  const w = x.measureText(t).width + 14;
+  x.fillStyle = "#0F9D8A"; x.fillRect(q[0] - w / 2, q[1] - 11, w, 22);
+  x.fillStyle = "#fff"; x.fillText(t, q[0], q[1] + 1); x.restore();
 }
 
 /* ---------- ปากกา / นิ้ว (ปิดนิ้ววาด) ---------- */
@@ -9148,6 +9681,7 @@ function wbSnap(c){
 function wbAdd(e){
   const c = WB.cur, s = c.s, r = WB.rect;
   if(c.eo){ wbEoAdd(e); return; }
+  if(c.edge){ wbRlLine(e); return; }                  // ลากตามขอบไม้บรรทัด
   if(c.snap){                                        // จัดรูปแล้ว: เส้นตรงยังลากปลายปรับได้ รูปอื่นล็อกไว้
     if(c.snap.kind === "line"){
       const E = wbLineEnd(c.snap.S, [e.clientX - r.left, e.clientY - r.top]), k = c.snap.k;
@@ -9182,9 +9716,33 @@ function wbAdd(e){
   }
 }
 function wbDown(e){
+  if(WB.tool === "pan" && !WB.doc){ WB.tool = "pen"; wbSync(); }
+  if(e.pointerType === "pen" && WB.pan) wbPanKill();
   if(e.pointerType === "pen" && !WB.penSeen){
     WB.penSeen = true; wbSave();
     if(WB.mode === "auto"){ wbStatus(); say("ตรวจพบปากกา — ปิดนิ้ววาดให้แล้ว ✏️"); }
+  }
+  if(!WB.cur && (e.pointerType !== "mouse" || e.button === 0)){
+    const rk = wbRlPick(e);
+    if(rk){
+      e.preventDefault(); if(WB.an) wbAnimStop(true);
+      WB.rect = WB.dcv.getBoundingClientRect();
+      try{ WB.dcv.setPointerCapture(e.pointerId); }catch(_){}
+      WB.cur = { rl:true, id:e.pointerId, type:e.pointerType, mode:rk.mode, sx:rk.x, sy:rk.y, o:Object.assign({}, WB.rl) };
+      return;
+    }
+    const pk = wbProPick(e);
+    if(pk){
+      e.preventDefault(); if(WB.an) wbAnimStop(true);
+      WB.rect = WB.dcv.getBoundingClientRect();
+      try{ WB.dcv.setPointerCapture(e.pointerId); }catch(_){}
+      WB.cur = { pro:true, id:e.pointerId, type:e.pointerType, mode:pk.mode, sx:pk.x, sy:pk.y, o:Object.assign({}, WB.pt) };
+      return;
+    }
+  }
+  if(WB.doc && !WB.cur){
+    const pn = WB.tool === "pan" ? (e.pointerType !== "mouse" || e.button === 0) : (e.pointerType === "touch" && wbLocked() && !(WB.tool === "ob" && wbObPick(e)));
+    if(pn){ e.preventDefault(); wbPanStart(e); return; }
   }
   if(e.pointerType === "touch" && wbLocked() && !(WB.tool === "ob" && wbObPick(e))){ wbFlash(); return; }
   if(e.pointerType === "mouse" && e.button !== 0 && e.button !== 5) return;
@@ -9204,16 +9762,31 @@ function wbDown(e){
   }
   const er = WB.tool === "er" || (e.buttons & 32) || e.button === 5;   // ปลายยางลบของปากกา (ถ้าอุปกรณ์ส่งมา)
   WB.cur = { s:{ t: er ? "er" : (WB.tool === "ob" ? "pen" : WB.tool), c:WB.color, s:WB.size, p:[], ts:Date.now() }, id:e.pointerId, type:e.pointerType, n:0 };
+  if(!er && (WB.cur.s.t === "pen" || WB.cur.s.t === "hl")) WB.cur.edge = wbRlEdge(e.clientX - WB.rect.left, e.clientY - WB.rect.top, WB.cur.s);
   wbAdd(e);
 }
 function wbMove(e){
+  if(WB.pan && wbPanMove(e)){ e.preventDefault(); return; }
   if(!WB.cur || e.pointerId !== WB.cur.id) return;
   e.preventDefault();
+  if(WB.cur.pro){ wbProMove(e); return; }
+  if(WB.cur.rl){ wbRlMove(e); return; }
   if(WB.cur.ob){ wbObMove(e); return; }
   wbAdd(e);
 }
 function wbUp(e, cancel){
+  if(WB.pan && wbPanEnd(e)) return;
   const c = WB.cur; if(!c || e.pointerId !== c.id) return;
+  if(c.rl){
+    WB.cur = null; if(WB.raf){ cancelAnimationFrame(WB.raf); WB.raf = 0; }
+    if(cancel) Object.assign(WB.rl, c.o);
+    wbShow(); wbSave(); return;
+  }
+  if(c.pro){
+    WB.cur = null; if(WB.raf){ cancelAnimationFrame(WB.raf); WB.raf = 0; }
+    if(cancel) Object.assign(WB.pt, c.o);
+    wbShow(); wbSave(); return;
+  }
   if(cancel){ wbCancelCur(); }
   else if(c.eo){
     WB.cur = null;
@@ -9232,7 +9805,7 @@ function wbUp(e, cancel){
     c.s.te = Date.now();
     wbDraw(WB.bx, c.s); wbPush(); WB.strokes.push(c.s);
     wbShow(); wbBtns(); wbSave();
-    if(WB.cubeAuto && c.s.t === "pen"){ clearTimeout(WB.shT); WB.shT = setTimeout(wbShScan, WB_SH_MS); }   // วาดเสร็จและหยุดสักครู่ → เทียบรูปทรง
+    if(WB.cubeAuto && c.s.t === "pen" && !c.edge){ clearTimeout(WB.shT); WB.shT = setTimeout(wbShScan, WB_SH_MS); }   // วาดเสร็จและหยุดสักครู่ → เทียบรูปทรง
   }
   if(WB.pendSize){ WB.pendSize = false; wbSize(); }
 }
@@ -9489,14 +10062,14 @@ function wbPrismCard(x, c){           // การ์ดสรุปจำนว
 }
 function wbPrismOpenTo(c){        // เป้าหมายตอนคลี่: แบนราบ หันหน้าตรง ย่อให้พอดีจอ วางกลางกระดาน
   const pr = Object.assign({}, c, { u:1, rx:0, ry:0, L:100, x:0, y:0 }), b = wbPrismGeo(pr).b, bw = Math.max(1, b[2] - b[0]) / 100, bh = Math.max(1, b[3] - b[1]) / 100;
-  const L = Math.max(24, Math.min(c.L, WB.w * .9 / bw, WB.h * .9 / bh));
-  return { u:1, rx:0, ry:0, L, x:WB.w / 2, y:WB.h / 2, L0:c.L };
+  const V = wbVis(), C = wbVC(), L = Math.max(24, Math.min(c.L, V.w * .9 / bw, V.h * .9 / bh));
+  return { u:1, rx:0, ry:0, L, x:C[0], y:C[1], L0:c.L };
 }
 function wbAddPrism(){
   if(!WB.w || WB.cur) return;
   wbAnimStop(true);
   const k = WB.strokes.filter(wbIs3D).length, L = Math.max(50, Math.min(130, Math.min(WB.w, WB.h) * .2)), p = WB.pr;
-  const pr = { t:"prism", id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), x:WB.w / 2 + (k % 5) * 30, y:WB.h / 2 + (k % 5) * 30,
+  const pr = { t:"prism", id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), x:wbVC()[0] + (k % 5) * 30, y:wbVC()[1] + (k % 5) * 30,
                L, rx:WB_ISO, ry:WB_PR_RY, u:0, net:0, n:p.n, a:p.a, h:p.h, m:!!p.m, c:WB.color, w:Math.max(2, Math.min(8, WB.size)) };
   wbPush(); WB.strokes.push(pr); WB.selId = pr.id; WB.tool = "ob";
   wbSync(); wbRender();
@@ -9607,7 +10180,7 @@ function wbAnimStop(commit){
 }
 function wbOpenTo(c){          // เป้าหมายตอนคลี่: แบนราบ มองจากด้านบน และย่อให้พอดีจอ
   if(c.t === "prism") return wbPrismOpenTo(c);
-  const L = Math.min(c.L, WB.w * .9 / 4.4, WB.h * .9 / 3.4), ex = Math.min(WB.w / 2, L * 2.3), ey = Math.min(WB.h / 2, L * 1.8);
+  const V = wbVis(), L = Math.min(c.L, V.w * .9 / 4.4, V.h * .9 / 3.4), ex = Math.min(WB.w / 2, L * 2.3), ey = Math.min(WB.h / 2, L * 1.8);
   return { u:1, rx:Math.PI / 2, ry:0, L, x:Math.max(ex, Math.min(WB.w - ex, c.x)), y:Math.max(ey, Math.min(WB.h - ey, c.y)), L0:c.L };
 }
 function wbFold(){
@@ -9629,7 +10202,7 @@ function wbAddCube(){
   if(!WB.w || WB.cur) return;
   wbAnimStop(true);
   const k = WB.strokes.filter(s => s.t === "cube").length, L = Math.max(60, Math.min(170, Math.min(WB.w, WB.h) * .24));
-  const cube = { t:"cube", id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), x:WB.w / 2 + (k % 5) * 30, y:WB.h / 2 + (k % 5) * 30,
+  const cube = { t:"cube", id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), x:wbVC()[0] + (k % 5) * 30, y:wbVC()[1] + (k % 5) * 30,
                  L, rx:WB_ISO, ry:Math.PI / 4, u:0, net:0, c:WB.color, w:Math.max(2, Math.min(8, WB.size)) };
   wbPush(); WB.strokes.push(cube); WB.selId = cube.id; WB.tool = "ob";
   wbSync(); wbRender();
@@ -9861,7 +10434,7 @@ function wbClear(){
   wbAnimStop(true);
   if(!WB.strokes.length){ say("กระดานว่างอยู่แล้วครับ"); return; }
   wbPush(); WB.strokes = []; wbRender();
-  say("ล้างกระดานแล้ว — กด ↩️ เพื่อกู้คืน");
+  say(WB.doc ? "ล้างสิ่งที่เขียนบนหน้านี้แล้ว (PDF ยังอยู่) — กด ↩️ เพื่อกู้คืน" : "ล้างกระดานแล้ว — กด ↩️ เพื่อกู้คืน");
 }
 function wbExport(){
   if(!WB.w) return;
@@ -9869,6 +10442,8 @@ function wbExport(){
   const x = c.getContext("2d");
   x.setTransform(d, 0, 0, d, 0, 0); wbPaper(x, WB.w, WB.h, WB.bg);
   x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(WB.base, 0, 0);
+  if(WB.pt.on){ x.setTransform(d, 0, 0, d, 0, 0); wbProDraw(x, false); x.setTransform(1, 0, 0, 1, 0, 0); }
+  if(WB.rl.on){ x.setTransform(d, 0, 0, d, 0, 0); wbRlDraw(x, false); x.setTransform(1, 0, 0, 1, 0, 0); }
   { const sp = wbSel(); if(sp && sp.t === "prism" && sp.m){ x.setTransform(d, 0, 0, d, 0, 0); wbPrismCard(x, sp); x.setTransform(1, 0, 0, 1, 0, 0); } }
   const t = new Date(), z = n => String(n).padStart(2, "0");
   const name = `board-${t.getFullYear()}${z(t.getMonth()+1)}${z(t.getDate())}-${z(t.getHours())}${z(t.getMinutes())}.png`;
@@ -9951,12 +10526,342 @@ function wbSync(){
   el.sws.forEach(b => b.classList.toggle("on", b.dataset.c === WB.color));
   el.bgs.forEach(b => b.classList.toggle("on", b.dataset.bg === WB.bg));
   el.modes.forEach(b => b.classList.toggle("on", b.dataset.mode === WB.mode));
-  el.size.value = WB.size; el.snap.classList.toggle("on", WB.snap); el.cauto.classList.toggle("on", WB.cubeAuto);
+  el.size.value = WB.size; if(el.pro) el.pro.classList.toggle("on", WB.pt.on); if(el.rul) el.rul.classList.toggle("on", WB.rl.on); el.snap.classList.toggle("on", WB.snap); el.cauto.classList.toggle("on", WB.cubeAuto);
   wbPrev(); wbStatus(); wbBtns(); wbFabSync();
+  if(WB.dcv) WB.dcv.classList.toggle("pan", WB.tool === "pan");
+}
+
+/* ================= PDF บนกระดาน (เปิด PDF/รูป มาเขียนทับ · แยกเส้นตามหน้า · ซูม/เลื่อน · บันทึกกลับเป็น PDF) ================= */
+const WB_ZMIN = .25, WB_ZMAX = 3;
+let wbIdb = null;
+function wbIdbOpen(){
+  if(wbIdb) return wbIdb;
+  wbIdb = new Promise((ok, no) => {
+    try{
+      const r = indexedDB.open("kc_wb_doc", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("d");
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    }catch(e){ no(e); }
+  });
+  wbIdb.catch(() => { wbIdb = null; });
+  return wbIdb;
+}
+async function wbIdbGet(){
+  const db = await wbIdbOpen();
+  return new Promise((ok, no) => { const q = db.transaction("d").objectStore("d").get("cur"); q.onsuccess = () => ok(q.result || null); q.onerror = () => no(q.error); });
+}
+async function wbIdbPut(v){
+  const db = await wbIdbOpen();
+  return new Promise((ok, no) => { const t = db.transaction("d", "readwrite"); if(v) t.objectStore("d").put(v, "cur"); else t.objectStore("d").delete("cur"); t.oncomplete = ok; t.onerror = () => no(t.error); });
+}
+function wbStrokeOk(s){
+  return !!s && (wbIs3D(s) ? (s.t === "cube" ? wbCubeOk(s) : wbPrismOk(s)) : (["pen","hl","er"].includes(s.t) && Array.isArray(s.p) && s.p.length > 0 && /^#[0-9a-f]{6}$/i.test(s.c || "#000000")));
+}
+
+/* ส่วนที่มองเห็นอยู่จริงของหน้ากระดาษ (ใช้วางรูปทรง/ไม้โปรแทรกเตอร์ให้อยู่กลางจอ ไม่ใช่กลางหน้ากระดาษทั้งแผ่น) */
+function wbVis(){
+  if(!WB.doc || !el.scroll || !WB.stage) return { w:WB.w, h:WB.h, l:0, t:0 };
+  const s = el.scroll.getBoundingClientRect(), r = WB.stage.getBoundingClientRect();
+  const l = Math.max(s.left, r.left), t = Math.max(s.top, r.top), rr = Math.min(s.right, r.right), b = Math.min(s.bottom, r.bottom);
+  if(rr - l < 20 || b - t < 20) return { w:WB.w, h:WB.h, l:0, t:0 };
+  return { w:rr - l, h:b - t, l:l - r.left, t:t - r.top };
+}
+function wbVC(){ const v = wbVis(); return [v.l + v.w / 2, v.t + v.h / 2]; }
+function wbDocInk(){ const D = WB.doc; return !!D && D.pg.some((g, i) => (i === D.cur ? WB.strokes : g.strokes).length > 0); }
+
+async function wbDocSize(D, i){
+  const g = D.pg[i]; if(g.pw) return;
+  if(D.kind === "pdf"){ const p = await D.pdf.getPage(i + 1), v = p.getViewport({ scale:1 }); g.pw = v.width; g.ph = v.height; }
+  else { g.pw = D.img.naturalWidth || 1; g.ph = D.img.naturalHeight || 1; }
+}
+async function wbDocBuild(o, saved){
+  const D = { name:o.name, kind:o.kind, bytes:o.bytes, pdf:null, img:null, url:"", n:1, cur:0, zoom:1, refW:0, pg:[], bmp:null, rt:0, rts:0, pst:0, task:null, busy:false };
+  if(o.kind === "pdf"){
+    const lib = await mgPdfJs();
+    D.pdf = await lib.getDocument({ data:new Uint8Array(o.bytes.slice(0)) }).promise;
+    D.n = D.pdf.numPages;
+  }else{
+    D.url = URL.createObjectURL(o.bytes);
+    D.img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error("img")); im.src = D.url; });
+  }
+  for(let i = 0; i < D.n; i++) D.pg.push({ pw:0, ph:0, strokes:[], hist:[], future:[] });
+  if(saved){
+    (saved.pg || []).forEach((s, i) => {
+      const g = D.pg[i]; if(!g || !s) return;
+      if(s.pw > 0 && s.ph > 0){ g.pw = s.pw; g.ph = s.ph; }
+      g.strokes = Array.isArray(s.strokes) ? s.strokes.filter(wbStrokeOk) : [];
+    });
+    D.cur = Math.max(0, Math.min(D.n - 1, saved.cur | 0));
+    if(typeof saved.zoom === "number" && saved.zoom >= WB_ZMIN && saved.zoom <= WB_ZMAX) D.zoom = saved.zoom;
+    if(typeof saved.refW === "number" && saved.refW > 20) D.refW = saved.refW;
+  }
+  await wbDocSize(D, D.cur);
+  return D;
+}
+function wbDocFree(D){
+  clearTimeout(D.rts); D.rt++;
+  if(D.task){ try{ D.task.cancel(); }catch(_){} D.task = null; }
+  if(D.url){ try{ URL.revokeObjectURL(D.url); }catch(_){} }
+  if(D.pdf && D.pdf.destroy){ try{ D.pdf.destroy(); }catch(_){} }
+  D.bmp = null;
+}
+function wbDocStart(D){
+  wbAnimStop(true); wbPanKill();
+  clearTimeout(WB.shT); WB.shT = 0;
+  if(!WB.doc) WB.blank = { strokes:WB.strokes, hist:WB.hist, future:WB.future };
+  else wbDocFree(WB.doc);
+  WB.doc = D;
+  const g = D.pg[D.cur]; WB.strokes = g.strokes; WB.hist = g.hist; WB.future = g.future; WB.selId = null;
+  WB.w = 0;
+  el.scroll.classList.add("doc"); el.scroll.scrollTop = 0; el.scroll.scrollLeft = 0;
+  wbDocLayout(); wbDocUi(); wbSync(); wbSave();
+  requestAnimationFrame(wbSize);
+}
+async function wbDocOpenFile(file){
+  if(!file || WB.cur) return;
+  const isPdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name), isImg = /^image\//.test(file.type);
+  if(!isPdf && !isImg){ say("ไฟล์นี้เปิดไม่ได้ — เลือกไฟล์ PDF หรือรูปภาพ"); return; }
+  if(((WB.doc && wbDocInk()) || (!WB.doc && WB.saved && WB.saved.ink)) && !confirm("เปิดไฟล์ใหม่ จะแทนที่ไฟล์ที่เก็บไว้และสิ่งที่เขียนไว้บนไฟล์นั้น ต้องการเปิดไฟล์ใหม่ไหม?")) return;
+  say("กำลังเปิดไฟล์…");
+  try{
+    const D = isPdf ? await wbDocBuild({ name:file.name, kind:"pdf", bytes:await file.arrayBuffer() }) : await wbDocBuild({ name:file.name, kind:"img", bytes:file });
+    wbDocStart(D); wbDocPersist();
+    say("เปิด “" + D.name + "” แล้ว" + (D.n > 1 ? " (" + D.n + " หน้า)" : "") + " — ใช้ปากกาเขียนทับได้เลย · ใช้ไม้โปรแทรกเตอร์/รูปทรงวางทับได้ · นิ้วเลื่อนหน้า (ปิดนิ้ววาดอยู่) · จีบสองนิ้วซูม");
+  }catch(e){
+    say(e && e.name === "PasswordException" ? "ไฟล์ PDF นี้ติดรหัสผ่าน เปิดไม่ได้" : "เปิดไฟล์ไม่สำเร็จ — ไฟล์อาจเสียหรือไม่รองรับ (ครั้งแรกต้องต่ออินเทอร์เน็ตเพื่อโหลดตัวอ่าน PDF)");
+  }
+}
+async function wbDocRestore(){
+  if(WB.cur) return;
+  let r = null; try{ r = await wbIdbGet(); }catch(_){}
+  if(!r || !r.bytes){ WB.saved = null; wbDocUi(); say("ไม่พบไฟล์ที่เก็บไว้"); return; }
+  if(WB.doc && wbDocInk() && !confirm("เปิดไฟล์ล่าสุดที่เก็บไว้ จะปิดไฟล์ที่เปิดอยู่ตอนนี้ ต้องการเปิดไหม?")) return;
+  say("กำลังเปิดไฟล์ล่าสุด…");
+  try{
+    const D = await wbDocBuild({ name:r.name, kind:r.kind, bytes:r.bytes }, r);
+    wbDocStart(D);
+    say("เปิด “" + D.name + "” ต่อจากครั้งก่อนแล้ว");
+  }catch(e){ say("เปิดไฟล์ที่เก็บไว้ไม่สำเร็จ"); }
+}
+async function wbDocClose(){
+  const D = WB.doc; if(!D || WB.cur) return;
+  wbAnimStop(true); wbPanKill();
+  await wbDocPersistNow(D);
+  const b = WB.blank || { strokes:[], hist:[], future:[] };
+  WB.doc = null; WB.blank = null; WB.strokes = b.strokes; WB.hist = b.hist; WB.future = b.future; WB.selId = null;
+  wbDocFree(D);
+  el.scroll.classList.remove("doc"); wbDocUnlayout();
+  if(WB.tool === "pan") WB.tool = "pen";
+  WB.w = 0;
+  wbDocUi(); wbSync(); wbSave();
+  requestAnimationFrame(wbSize);
+  say("ปิดไฟล์แล้ว — งานที่เขียนบน PDF ยังเก็บไว้ กด “เปิดล่าสุด” เพื่อเขียนต่อได้");
+}
+async function wbDocForget(){
+  if(!WB.saved) return;
+  if(!confirm("ลบไฟล์ “" + WB.saved.name + "” และสิ่งที่เขียนไว้ที่เก็บไว้ในเครื่อง? (กู้คืนไม่ได้)")) return;
+  try{ await wbIdbPut(null); }catch(_){}
+  WB.saved = null; wbDocUi(); say("ลบไฟล์ที่เก็บไว้แล้ว");
+}
+function wbDocPersist(){
+  const D = WB.doc; if(!D) return;
+  clearTimeout(D.pst); D.pst = setTimeout(() => wbDocPersistNow(D), 900);
+}
+async function wbDocPersistNow(D){
+  clearTimeout(D.pst);
+  if(WB.doc === D) D.pg[D.cur].strokes = WB.strokes;
+  const ink = D.pg.some(g => g.strokes.length > 0);
+  const rec = { v:1, name:D.name, kind:D.kind, bytes:D.bytes, n:D.n, cur:D.cur, zoom:D.zoom, refW:D.refW, ink, pg:D.pg.map(g => ({ pw:g.pw, ph:g.ph, strokes:g.strokes })), ts:Date.now() };
+  try{ await wbIdbPut(rec); WB.saved = { name:D.name, ink, n:D.n }; if(!WB.doc) wbDocUi(); }catch(_){}
+}
+
+/* ขนาดหน้ากระดาษ: กว้าง = % ของกรอบ (ซูมได้ 50%–300%) สูงตามสัดส่วนหน้าจริง */
+function wbDocLayout(){
+  const D = WB.doc; if(!D || !WB.stage) return;
+  const g = D.pg[D.cur], st = WB.stage.style;
+  st.width = (D.zoom * 100) + "%"; st.height = "auto"; st.aspectRatio = g.pw + " / " + g.ph; st.minHeight = "0"; st.maxHeight = "none";
+}
+function wbDocUnlayout(){ const st = WB.stage.style; st.width = st.height = st.aspectRatio = st.minHeight = st.maxHeight = st.transform = st.transformOrigin = ""; }
+function wbDocZoom(z, cx, cy){
+  const D = WB.doc; if(!D) return;
+  z = Math.max(WB_ZMIN, Math.min(WB_ZMAX, z));
+  if(Math.abs(z - D.zoom) < .004){ wbDocUi(); return; }
+  const sc = el.scroll, sr = sc.getBoundingClientRect();
+  if(cx == null){ cx = sr.left + sr.width / 2; cy = sr.top + sr.height / 2; }
+  const r0 = WB.stage.getBoundingClientRect(), px = r0.width ? (cx - r0.left) / r0.width : .5, py = r0.height ? (cy - r0.top) / r0.height : .5;
+  D.zoom = z; WB.stage.style.transform = ""; WB.stage.style.transformOrigin = ""; wbDocLayout();
+  const r1 = WB.stage.getBoundingClientRect();
+  sc.scrollLeft += r1.left + px * r1.width - cx; sc.scrollTop += r1.top + py * r1.height - cy;
+  wbDocUi(); wbSave();
+}
+function wbDocFit(){
+  const D = WB.doc; if(!D) return;
+  const sc = el.scroll, g = D.pg[D.cur], cw = sc.clientWidth, ch = sc.clientHeight;
+  if(cw < 50 || ch < 50) return;
+  wbDocZoom(Math.min(1, ch / (cw * g.ph / g.pw))); sc.scrollTop = 0; sc.scrollLeft = 0;
+}
+/* ขนาดกรอบเปลี่ยน (ซูม / หมุนจอ / เต็มจอ) → ย่อ/ขยายเส้นที่เขียนไว้ทุกหน้าตามสัดส่วนความกว้าง ให้ตรงกับตัวหนังสือใน PDF */
+function wbDocRescaleTo(w){
+  const D = WB.doc; if(!D) return;
+  if(!D.refW){ D.refW = w; return; }
+  const k = w / D.refW; if(Math.abs(k - 1) < .0005) return;
+  if(WB.an) wbAnimStop(true);
+  const all = new Set(), add = a => { if(Array.isArray(a)) a.forEach(s => all.add(s)); };
+  D.pg.forEach((g, i) => { if(i === D.cur){ add(WB.strokes); WB.hist.forEach(add); WB.future.forEach(add); } else { add(g.strokes); g.hist.forEach(add); g.future.forEach(add); } });
+  all.forEach(s => {
+    if(!s) return;
+    if(wbIs3D(s)){ s.x *= k; s.y *= k; s.L *= k; if(s.L0) s.L0 *= k; }
+    else if(Array.isArray(s.p)) s.p.forEach(q => { q[0] *= k; q[1] *= k; });
+    s._b = null;
+  });
+  const p = WB.pt; p.x *= k; p.y *= k; p.r *= k;
+  WB.rl.x *= k; WB.rl.y *= k; WB.rl.len *= k;
+  D.refW = w;
+}
+function wbDocRenderSoon(){ const D = WB.doc; if(!D) return; clearTimeout(D.rts); D.rts = setTimeout(wbDocRender, 120); }
+async function wbDocRender(){
+  const D = WB.doc; if(!D || !WB.w) return;
+  const tok = ++D.rt, i = D.cur, g = D.pg[i];
+  if(D.task){ try{ D.task.cancel(); }catch(_){} D.task = null; }
+  const W = Math.max(200, Math.round(WB.w * WB.d)), H = Math.max(200, Math.round(W * g.ph / g.pw));
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+  try{
+    if(D.kind === "pdf"){
+      const p = await D.pdf.getPage(i + 1); if(tok !== D.rt || WB.doc !== D) return;
+      const t = D.task = p.render({ canvasContext:x, viewport:p.getViewport({ scale:W / g.pw }) });
+      await t.promise;
+    }else x.drawImage(D.img, 0, 0, W, H);
+  }catch(e){ return; }
+  if(tok !== D.rt || WB.doc !== D) return;
+  D.task = null; D.bmp = cv;
+  wbPaper(WB.bgx, WB.w, WB.h, WB.bg);
+}
+async function wbDocGo(i){
+  const D = WB.doc; if(!D || WB.cur || D.busy) return;
+  i = Math.max(0, Math.min(D.n - 1, i | 0));
+  if(i === D.cur){ wbDocUi(); return; }
+  D.busy = true; wbAnimStop(true); wbPanKill(); clearTimeout(WB.shT); WB.shT = 0;
+  try{ await wbDocSize(D, i); }catch(_){ D.busy = false; say("เปิดหน้านั้นไม่ได้"); wbDocUi(); return; }
+  const o = D.pg[D.cur]; o.strokes = WB.strokes; o.hist = WB.hist; o.future = WB.future;
+  D.cur = i; const g = D.pg[i]; WB.strokes = g.strokes; WB.hist = g.hist; WB.future = g.future; WB.selId = null;
+  D.bmp = null; D.busy = false;
+  wbDocLayout(); el.scroll.scrollTop = 0;
+  wbRender(); wbDocUi(); wbDocRenderSoon();
+  if(WB.w) wbPaper(WB.bgx, WB.w, WB.h, WB.bg);
+}
+function wbDocUi(){
+  if(!el.pdfName) return;
+  const D = WB.doc, on = !!D;
+  el.pdfOn.forEach(b => { b.disabled = !on; });
+  el.pdfName.textContent = on ? D.name : "ยังไม่ได้เปิดไฟล์ — กด “เปิดไฟล์” เลือก PDF หรือรูป (หรือลากไฟล์มาวางบนกระดาน)";
+  el.pdfLast.hidden = on || !WB.saved; el.pdfDel.hidden = on || !WB.saved;
+  if(WB.saved) el.pdfLast.title = "เปิด “" + WB.saved.name + "” ต่อ" + (WB.saved.ink ? " พร้อมสิ่งที่เขียนไว้" : "");
+  if(!on){ el.pgIn.value = ""; el.pgOf.textContent = "/ –"; el.zv.textContent = "100%"; return; }
+  el.pgIn.max = D.n; el.pgIn.value = D.cur + 1; el.pgOf.textContent = "/ " + D.n;
+  el.pgPrev.disabled = D.cur <= 0; el.pgNext.disabled = D.cur >= D.n - 1;
+  el.zv.textContent = Math.round(D.zoom * 100) + "%";
+}
+
+/* นิ้วเลื่อนหน้า / จีบสองนิ้วซูม (เมื่อปิดนิ้ววาด หรือเลือกเครื่องมือ ✋ เลื่อนหน้า) */
+function wbPanKill(){ if(WB.pan){ WB.pan = null; if(WB.stage){ WB.stage.style.transform = ""; WB.stage.style.transformOrigin = ""; } } }
+function wbPanBase(P){
+  const sc = el.scroll, a = Array.from(P.pts.values());
+  P.l = sc.scrollLeft; P.t = sc.scrollTop;
+  P.sx = a.reduce((s, q) => s + q.x, 0) / a.length; P.sy = a.reduce((s, q) => s + q.y, 0) / a.length;
+  if(a.length >= 2){ P.d0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; P.z0 = WB.doc.zoom; P.r0 = WB.stage.getBoundingClientRect(); P.s = 1; P.cx = P.sx; P.cy = P.sy; }
+  else P.d0 = 0;
+}
+function wbPanStart(e){
+  const P = WB.pan || (WB.pan = { pts:new Map(), l:0, t:0, sx:0, sy:0, d0:0, z0:1, s:1, r0:null, cx:0, cy:0 });
+  P.pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  try{ WB.dcv.setPointerCapture(e.pointerId); }catch(_){}
+  wbPanBase(P);
+}
+function wbPanMove(e){
+  const P = WB.pan; if(!P || !P.pts.has(e.pointerId)) return false;
+  P.pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  const a = Array.from(P.pts.values()), mx = a.reduce((s, q) => s + q.x, 0) / a.length, my = a.reduce((s, q) => s + q.y, 0) / a.length;
+  if(a.length >= 2 && P.d0){
+    const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), z = Math.max(WB_ZMIN, Math.min(WB_ZMAX, P.z0 * d / P.d0));
+    P.s = z / P.z0; P.cx = mx; P.cy = my;
+    WB.stage.style.transformOrigin = (mx - P.r0.left) + "px " + (my - P.r0.top) + "px";
+    WB.stage.style.transform = "scale(" + P.s + ")";
+  }else{
+    el.scroll.scrollLeft = P.l - (mx - P.sx); el.scroll.scrollTop = P.t - (my - P.sy);
+  }
+  return true;
+}
+function wbPanEnd(e){
+  const P = WB.pan; if(!P || !P.pts.has(e.pointerId)) return false;
+  const pinch = P.d0 > 0, s = P.s, z0 = P.z0, cx = P.cx, cy = P.cy;
+  P.pts.delete(e.pointerId);
+  try{ WB.dcv.releasePointerCapture(e.pointerId); }catch(_){}
+  if(pinch){
+    WB.stage.style.transform = ""; WB.stage.style.transformOrigin = "";
+    if(WB.doc) wbDocZoom(z0 * s, cx, cy);
+  }
+  if(P.pts.size) wbPanBase(P); else WB.pan = null;
+  return true;
+}
+
+/* บันทึกกลับเป็น PDF (ทุกหน้า รวมสิ่งที่เขียนไว้) — ใส่แต่ละหน้าเป็นภาพ JPEG ในไฟล์ PDF */
+const wbJpeg = cv => new Promise((ok, no) => cv.toBlob(b => b ? b.arrayBuffer().then(ok, no) : no(new Error("jpeg")), "image/jpeg", .9));
+function wbPdfBuild(P){
+  const enc = new TextEncoder(), parts = [], off = []; let len = 0;
+  const put = d => { const u = typeof d === "string" ? enc.encode(d) : d; parts.push(u); len += u.length; };
+  const n = P.length, kids = P.map((_, k) => (3 + 3 * k) + " 0 R").join(" ");
+  const obj = (id, body) => { off[id] = len; put(id + " 0 obj\n" + body + "\nendobj\n"); };
+  put("%PDF-1.4\n");
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, "<< /Type /Pages /Kids [" + kids + "] /Count " + n + " >>");
+  P.forEach((p, k) => {
+    const a = 3 + 3 * k, W = +p.pw.toFixed(2), H = +p.ph.toFixed(2), cs = "q " + W + " 0 0 " + H + " 0 0 cm /Im0 Do Q";
+    obj(a, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + H + "] /Resources << /XObject << /Im0 " + (a + 2) + " 0 R >> >> /Contents " + (a + 1) + " 0 R >>");
+    obj(a + 1, "<< /Length " + cs.length + " >>\nstream\n" + cs + "\nendstream");
+    off[a + 2] = len;
+    put((a + 2) + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + p.w + " /Height " + p.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + p.jpg.byteLength + " >>\nstream\n");
+    put(new Uint8Array(p.jpg)); put("\nendstream\nendobj\n");
+  });
+  const xr = len, tot = 3 * n + 3;
+  let x = "xref\n0 " + tot + "\n0000000000 65535 f \n";
+  for(let i = 1; i < tot; i++) x += String(off[i]).padStart(10, "0") + " 00000 n \n";
+  put(x + "trailer\n<< /Size " + tot + " /Root 1 0 R >>\nstartxref\n" + xr + "\n%%EOF\n");
+  return new Blob(parts, { type:"application/pdf" });
+}
+async function wbDocExportPdf(){
+  const D = WB.doc; if(!D || WB.cur || D.busy) return;
+  wbAnimStop(true); D.busy = true;
+  D.pg[D.cur].strokes = WB.strokes;
+  say("กำลังสร้างไฟล์ PDF… (" + D.n + " หน้า)");
+  const TW = 1600, pages = [];
+  try{
+    for(let i = 0; i < D.n; i++){
+      await wbDocSize(D, i);
+      const g = D.pg[i], W = TW, H = Math.round(TW * g.ph / g.pw), f = W / (D.refW || WB.w || W);
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+      if(D.kind === "pdf"){ const p = await D.pdf.getPage(i + 1); await p.render({ canvasContext:x, viewport:p.getViewport({ scale:W / g.pw }) }).promise; }
+      else x.drawImage(D.img, 0, 0, W, H);
+      if(g.strokes.length){
+        const ly = document.createElement("canvas"); ly.width = W; ly.height = H;
+        const lx = ly.getContext("2d"); lx.setTransform(f, 0, 0, f, 0, 0);
+        g.strokes.forEach(s => wbDraw(lx, s));
+        x.drawImage(ly, 0, 0);
+      }
+      const pw = D.kind === "pdf" ? g.pw : 595, ph = D.kind === "pdf" ? g.ph : 595 * g.ph / g.pw;
+      pages.push({ w:W, h:H, pw, ph, jpg:await wbJpeg(cv) });
+    }
+  }catch(e){ D.busy = false; say("สร้างไฟล์ PDF ไม่สำเร็จ"); return; }
+  D.busy = false;
+  const blob = wbPdfBuild(pages), url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = D.name.replace(/\.[^.]+$/, "") + "-เขียนแล้ว.pdf"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 8000);
+  say("บันทึก PDF แล้ว (" + D.n + " หน้า)");
 }
 
 registerTool({
-  id:"board", icon:"🖊️", color:"c-purple", title:"กระดาน", desc:"เขียนทดเล่นได้ · มีโหมดปิดนิ้ววาด ใช้ Apple Pencil ได้ · วาดลูกบาศก์/ปริซึมแบบไหนก็ได้ ระบบเทียบรูปทรงแล้วเปลี่ยนเป็น 3D ให้ หมุน/คลี่ได้ · มีปริซึม พร้อมวัดขนาดและคำนวณพื้นที่ผิว/ปริมาตร",
+  id:"board", icon:"🖊️", color:"c-purple", title:"กระดาน", desc:"เขียนทดเล่นได้ · มีโหมดปิดนิ้ววาด ใช้ Apple Pencil ได้ · วาดลูกบาศก์/ปริซึมแบบไหนก็ได้ ระบบเทียบรูปทรงแล้วเปลี่ยนเป็น 3D ให้ หมุน/คลี่ได้ · มีปริซึม พร้อมวัดขนาดและคำนวณพื้นที่ผิว/ปริมาตร · เปิดไฟล์ PDF/รูปมาเขียนทับได้ ใช้เครื่องมือต่างๆ วางทับได้ แล้วบันทึกกลับเป็น PDF",
   html:`
     <div class="wb-root" id="wbRoot">
       <div class="wb-panel" id="wbPanel">
@@ -9982,12 +10887,47 @@ registerTool({
           <button type="button" class="wb-b" id="wbFull" aria-label="เต็มจอ">⛶<span>เต็มจอ</span></button>
         </div>
       </div>
-      <div class="wb-bar">
+      <div class="wb-bar wb-dock" role="group" aria-label="เลือกชุดเครื่องมือ">
+        <button type="button" class="wb-b wb-dk" data-sec="bg" aria-expanded="false" aria-controls="wbSecBg" title="พื้นหลัง">🎨<span>พื้นหลัง</span></button>
+        <button type="button" class="wb-b wb-dk" data-sec="shape" aria-expanded="false" aria-controls="wbSecShape" title="รูปทรง 3D">🧊<span>รูปทรง</span></button>
+        <button type="button" class="wb-b wb-dk" data-sec="prism" aria-expanded="false" aria-controls="wbPrBar" title="ปริซึม">🔺<span>ปริซึม</span></button>
+          <button type="button" class="wb-b wb-dk" data-sec="pdf" aria-expanded="false" aria-controls="wbSecPdf" title="เปิด PDF หรือรูปมาเขียนทับ">📄<span>PDF</span></button>
+      </div>
+      <div class="wb-bar wb-sec" id="wbSecPdf">
+        <div class="wb-grp"><span class="wb-lab">PDF / รูป</span>
+          <button type="button" class="wb-b" id="wbPdfOpen" title="เลือกไฟล์ PDF หรือรูปภาพ มาเขียนทับ (ลากไฟล์มาวางบนกระดานก็ได้)">📂<span>เปิดไฟล์</span></button>
+          <button type="button" class="wb-b" id="wbPdfLast" hidden>🕘<span>เปิดล่าสุด</span></button>
+          <button type="button" class="wb-b" id="wbPdfDel" hidden title="ลบไฟล์ที่เก็บไว้ในเครื่อง" aria-label="ลบไฟล์ที่เก็บไว้">🗑️</button>
+          <input type="file" id="wbPdfFile" accept="application/pdf,.pdf,image/*" hidden>
+        </div>
+        <div class="wb-grp"><span class="wb-pdfname" id="wbPdfName"></span></div>
+        <div class="wb-grp">
+          <button type="button" class="wb-b wb-pdfon" id="wbPgPrev" aria-label="หน้าก่อนหน้า">◀</button>
+          <input type="number" class="wb-num wb-pg wb-pdfon" id="wbPgIn" inputmode="numeric" min="1" step="1" aria-label="หน้าที่">
+          <span class="wb-lab" id="wbPgOf">/ –</span>
+          <button type="button" class="wb-b wb-pdfon" id="wbPgNext" aria-label="หน้าถัดไป">▶</button>
+        </div>
+        <div class="wb-grp">
+          <button type="button" class="wb-b wb-pdfon" id="wbZm" aria-label="ซูมออก">➖</button>
+          <span class="wb-zv" id="wbZv">100%</span>
+          <button type="button" class="wb-b wb-pdfon" id="wbZp" aria-label="ซูมเข้า">➕</button>
+          <button type="button" class="wb-b wb-pdfon" id="wbZf" title="ย่อให้เห็นทั้งหน้า">🔍<span>ทั้งหน้า</span></button>
+        </div>
+        <div class="wb-grp">
+          <button type="button" class="wb-b wb-pdfon" data-tool="pan" title="ลากเพื่อเลื่อนหน้า (ถ้าปิดนิ้ววาดอยู่ ใช้นิ้วเลื่อนได้เลย และจีบสองนิ้วเพื่อซูม)">✋<span>เลื่อนหน้า</span></button>
+          <button type="button" class="wb-b wb-pdfon" id="wbPdfSave" title="บันทึกทุกหน้าพร้อมสิ่งที่เขียนไว้ เป็นไฟล์ PDF">⬇️<span>บันทึกเป็น PDF</span></button>
+          <button type="button" class="wb-b wb-pdfon" id="wbPdfClose" title="ปิดไฟล์ (สิ่งที่เขียนยังเก็บไว้เปิดต่อได้)">✕<span>ปิดไฟล์</span></button>
+        </div>
+      </div>
+      <div class="wb-bar wb-sec" id="wbSecBg">
         <div class="wb-grp" id="wbBgs"><span class="wb-lab">พื้นหลัง</span></div>
-        <div class="wb-grp" id="wbModes"><span class="wb-lab">การวาด</span></div>
-        <div class="wb-grp"><button type="button" class="wb-b" id="wbSnap" title="ลากเส้นแล้วหยุดปากกาค้างไว้ — เส้นจะตรง หรือวงกลม สี่เหลี่ยม สามเหลี่ยม หกเหลี่ยมจะเป็นรูปทรงให้เอง">✨ หยุดค้างเพื่อจัดรูป</button></div>
       </div>
       <div class="wb-bar">
+        <div class="wb-grp" id="wbModes"><span class="wb-lab">การวาด</span></div>
+        <div class="wb-grp"><button type="button" class="wb-b" id="wbRuler" title="แสดง/ซ่อนไม้บรรทัด — ✥ ย้าย · ⟳ หมุน · ⤢ ยืด/หด · เริ่มวาดชิดขอบเพื่อได้เส้นตรง">📏 ไม้บรรทัด</button></div>
+        <div class="wb-grp"><button type="button" class="wb-b" id="wbPro" title="แสดง/ซ่อนไม้โปรแทรกเตอร์ครึ่งวงกลม — จับปุ่ม ✥ ย้าย · ⟳ หมุน · ⤢ ย่อ/ขยาย · วาดเส้นผ่านได้ตามปกติ">📐 ไม้โปรแทรกเตอร์</button><button type="button" class="wb-b" id="wbSnap" title="ลากเส้นแล้วหยุดปากกาค้างไว้ — เส้นจะตรง หรือวงกลม สี่เหลี่ยม สามเหลี่ยม หกเหลี่ยมจะเป็นรูปทรงให้เอง">✨ หยุดค้างเพื่อจัดรูป</button></div>
+      </div>
+      <div class="wb-bar wb-sec" id="wbSecShape">
         <div class="wb-grp"><span class="wb-lab">รูปทรง 3D</span>
           <button type="button" class="wb-b" id="wbCubeAdd" title="เพิ่มลูกบาศก์ลงกระดาน">🧊<span>เพิ่มลูกบาศก์</span></button>
           <button type="button" class="wb-b" data-tool="ob" title="ลากที่ตัวรูปทรงเพื่อหมุน · จับปุ่ม ✥ เพื่อย้าย · จับปุ่ม ⤢ เพื่อย่อ/ขยาย · ลากที่ว่างเพื่อวาดปกติ">🖐️<span>หมุน/ย้าย 3D</span></button>
@@ -9996,7 +10936,7 @@ registerTool({
         </div>
         <div class="wb-grp"><button type="button" class="wb-b" id="wbCubeAuto" title="วาดเส้นขอบลูกบาศก์หรือปริซึม 3–8 เหลี่ยมแบบไหนก็ได้ แล้วหยุดสักครู่ → ระบบเทียบรูปทรง ถ้าใกล้พอจะแทนที่เส้นด้วยรูป 3D (ไม่แน่ใจ = ปล่อยเป็นเส้นเดิม · ↩️ ย้อนกลับได้)">🧊 เทียบรูปทรง 3D จากเส้นที่วาด</button></div>
       </div>
-      <div class="wb-bar" id="wbPrBar">
+      <div class="wb-bar wb-sec" id="wbPrBar">
         <div class="wb-grp"><span class="wb-lab">ปริซึม</span>
           <button type="button" class="wb-b" id="wbPrAdd" title="เพิ่มปริซึมลงกระดาน (ฐานตามจำนวนเหลี่ยมที่เลือก)">🔺<span>เพิ่มปริซึม</span></button>
         </div>
@@ -10009,15 +10949,17 @@ registerTool({
       </div>
       <div class="wb-stat" id="wbStat" role="status"></div>
       </div>
+      <div class="wb-scroll" id="wbScroll">
       <div class="wb-stage" id="wbStage">
         <canvas id="wbBgc"></canvas>
         <canvas id="wbDcv" class="wb-top"></canvas>
+      </div>
       </div>
       <button type="button" class="wb-fab" id="wbFab" aria-label="เครื่องมือ"><span id="wbFabIco">✏️</span><i id="wbFabDot"></i></button>
     </div>`,
   init(v){
     const q = s => $(s, v), qa = s => Array.from(v.querySelectorAll(s));
-    WB.root = q("#wbRoot"); WB.stage = q("#wbStage"); WB.bgc = q("#wbBgc"); WB.dcv = q("#wbDcv");
+    WB.root = q("#wbRoot"); WB.stage = q("#wbStage"); el.scroll = q("#wbScroll"); WB.bgc = q("#wbBgc"); WB.dcv = q("#wbDcv");
     WB.bgx = WB.bgc.getContext("2d"); WB.dx = WB.dcv.getContext("2d");
     WB.base = document.createElement("canvas"); WB.bx = WB.base.getContext("2d");
     wbLoad();
@@ -10038,7 +10980,7 @@ registerTool({
     });
     el.tools = qa("[data-tool]"); el.sws = qa(".wb-sw"); el.bgs = qa("[data-bg]"); el.modes = qa("[data-mode]");
     el.size = q("#wbSize"); el.pv = q("#wbPv"); el.stat = q("#wbStat");
-    el.snap = q("#wbSnap"); el.fold = q("#wbCubeFold"); el.net = q("#wbCubeNet"); el.cauto = q("#wbCubeAuto");
+    el.rul = q("#wbRuler"); el.pro = q("#wbPro"); el.snap = q("#wbSnap"); el.fold = q("#wbCubeFold"); el.net = q("#wbCubeNet"); el.cauto = q("#wbCubeAuto");
     el.undo = q("#wbUndo"); el.redo = q("#wbRedo"); el.full = q("#wbFull");
     el.prA = q("#wbPrA"); el.prH = q("#wbPrH"); el.prM = q("#wbPrM"); el.prNs = [];
     for(let n = 3; n <= 8; n++){
@@ -10048,6 +10990,16 @@ registerTool({
       b.addEventListener("click", () => wbPrEdit({ n }));
     }
     q("#wbPrAdd").addEventListener("click", wbAddPrism);
+
+    /* ไอคอน 3 อัน (พื้นหลัง / รูปทรง / ปริซึม): กดเพื่อกางชุดเครื่องมือ · กดซ้ำเพื่อยุบ · กางได้ทีละชุด */
+    const secs = { bg:q("#wbSecBg"), shape:q("#wbSecShape"), prism:q("#wbPrBar"), pdf:q("#wbSecPdf") }, dks = qa(".wb-dk");
+    let curSec = null;
+    dks.forEach(b => b.addEventListener("click", () => {
+      curSec = curSec === b.dataset.sec ? null : b.dataset.sec;
+      dks.forEach(d => { const on = d.dataset.sec === curSec; d.classList.toggle("on", on); d.setAttribute("aria-expanded", on ? "true" : "false"); });
+      Object.keys(secs).forEach(k => secs[k].classList.toggle("open", k === curSec));
+      if(WB.open) wbPlacePanel();      // เต็มจอ: แผงสูงขึ้น/ต่ำลง → จัดตำแหน่งใหม่ไม่ให้ล้นจอ
+    }));
     el.prA.addEventListener("input", () => { const v = parseFloat(el.prA.value); if(v > 0 && v <= 9999) wbPrEdit({ a:v }, true); });
     el.prH.addEventListener("input", () => { const v = parseFloat(el.prH.value); if(v > 0 && v <= 9999) wbPrEdit({ h:v }, true); });
     el.prM.addEventListener("click", () => { const s = wbSel(), cur = s && s.t === "prism" ? !!s.m : !!WB.pr.m; wbPrEdit({ m:!cur }); });
@@ -10062,6 +11014,7 @@ registerTool({
       WB.color = b.dataset.c; if(WB.tool === "er") WB.tool = "pen"; wbSync(); wbSave();
     }));
     el.bgs.forEach(b => b.addEventListener("click", () => {
+      if(WB.doc){ say("ตอนเปิด PDF พื้นหลังคือหน้า PDF — ปิดไฟล์ก่อนถึงจะเปลี่ยนพื้นหลังได้"); return; }
       WB.bg = b.dataset.bg;
       if(WB.bg === "board" && WB.color === WB_COLORS[0]) WB.color = "#FFFFFF";          // กระดานดำ → เปลี่ยนหมึกดำเป็นขาวให้
       else if(WB.bg !== "board" && WB.color === "#FFFFFF") WB.color = WB_COLORS[0];
@@ -10072,6 +11025,14 @@ registerTool({
       WB.mode = b.dataset.mode; if(WB.mode === "auto") WB.penSeen = false;
       wbSync(); wbSave();
     }));
+    el.rul.addEventListener("click", () => {
+      WB.rl.on = !WB.rl.on; if(WB.rl.on) wbRlFit(WB.doc ? true : (!WB.rl.x && !WB.rl.y)); wbSync(); wbShow(); wbSave();
+      say(WB.rl.on ? "วางไม้บรรทัดแล้ว 📏 ✥ ย้าย · ⟳ หมุน · ⤢ ยืด/หด — เริ่มวาดชิดขอบเพื่อขีดเส้นตรง" : "เก็บไม้บรรทัดแล้ว");
+    });
+    el.pro.addEventListener("click", () => {
+      WB.pt.on = !WB.pt.on; if(WB.pt.on) wbProFit(WB.doc ? true : (!WB.pt.x && !WB.pt.y)); wbSync(); wbShow(); wbSave();
+      say(WB.pt.on ? "วางไม้โปรแทรกเตอร์แล้ว 📐 ✥ ย้าย · ⟳ หมุน · ⤢ ย่อ/ขยาย — ตั้งจุดกึ่งกลางที่มุมแล้ววัดได้เลย" : "เก็บไม้โปรแทรกเตอร์แล้ว");
+    });
     el.snap.addEventListener("click", () => {
       WB.snap = !WB.snap; wbSync(); wbSave();
       say(WB.snap ? "เปิดจัดรูปอัตโนมัติ — วาดแล้วหยุดปากกาค้างไว้ ระบบจะจัดเป็นเส้นตรง/รูปทรงให้" : "ปิดจัดรูปอัตโนมัติแล้ว");
@@ -10140,9 +11101,40 @@ registerTool({
       new ResizeObserver(() => { if(WB.cur){ WB.pendSize = true; return; } wbSize(); }).observe(WB.stage);
     }else addEventListener("resize", () => { if(WB.cur){ WB.pendSize = true; return; } wbSize(); });
 
+    /* ---------- PDF ---------- */
+    el.pdfName = q("#wbPdfName"); el.pdfLast = q("#wbPdfLast"); el.pdfDel = q("#wbPdfDel");
+    el.pgIn = q("#wbPgIn"); el.pgOf = q("#wbPgOf"); el.pgPrev = q("#wbPgPrev"); el.pgNext = q("#wbPgNext"); el.zv = q("#wbZv");
+    el.pdfOn = qa(".wb-pdfon");
+    const pf = q("#wbPdfFile");
+    q("#wbPdfOpen").addEventListener("click", () => { pf.value = ""; pf.click(); });
+    pf.addEventListener("change", () => { const f = pf.files && pf.files[0]; if(f) wbDocOpenFile(f); });
+    el.pdfLast.addEventListener("click", wbDocRestore);
+    el.pdfDel.addEventListener("click", wbDocForget);
+    el.pgPrev.addEventListener("click", () => WB.doc && wbDocGo(WB.doc.cur - 1));
+    el.pgNext.addEventListener("click", () => WB.doc && wbDocGo(WB.doc.cur + 1));
+    el.pgIn.addEventListener("change", () => { const v = parseInt(el.pgIn.value, 10); if(WB.doc){ if(v >= 1) wbDocGo(v - 1); else wbDocUi(); } });
+    q("#wbZm").addEventListener("click", () => WB.doc && wbDocZoom(WB.doc.zoom / 1.25));
+    q("#wbZp").addEventListener("click", () => WB.doc && wbDocZoom(WB.doc.zoom * 1.25));
+    q("#wbZf").addEventListener("click", wbDocFit);
+    q("#wbPdfSave").addEventListener("click", wbDocExportPdf);
+    q("#wbPdfClose").addEventListener("click", wbDocClose);
+    el.scroll.addEventListener("wheel", e => {
+      if(!WB.doc || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault(); wbDocZoom(WB.doc.zoom * Math.exp(-e.deltaY * .0025), e.clientX, e.clientY);
+    }, { passive:false });
+    el.scroll.addEventListener("dragover", e => { if(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files")) e.preventDefault(); });
+    el.scroll.addEventListener("drop", e => {
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if(!f) return;
+      e.preventDefault(); wbDocOpenFile(f);
+    });
+    wbDocUi();
+
     wbSync();
   },
-  onOpen(){ requestAnimationFrame(wbSize); }
+  onOpen(){
+    requestAnimationFrame(wbSize);
+    if(!WB.savedChk){ WB.savedChk = true; wbIdbGet().then(r => { WB.saved = r ? { name:r.name, ink:!!r.ink, n:r.n } : null; wbDocUi(); }).catch(() => {}); }
+  }
 });
 })();
 
