@@ -9276,13 +9276,36 @@ function wbSize(){
 /* ---------- ไม้โปรแทรกเตอร์ (ครึ่งวงกลม · วางทับกระดาน ลากย้าย/หมุน/ย่อขยายได้ · วาดเส้นผ่านได้ตามปกติ) ---------- */
 function wbProFit(center){
   const p = WB.pt; if(!WB.w) return;
-  p.r = Math.max(60, Math.min(p.r, WB.w / 2 - 44, WB.h - 70));
-  if(center || (!p.x && !p.y)){ p.x = wbVC()[0]; p.y = WB.doc ? wbVC()[1] + wbVis().h * .12 : Math.min(WB.h - 56, WB.h * .62); p.a = center ? 0 : p.a; }
-  p.x = Math.max(p.r + 30, Math.min(p.x, WB.w - p.r - 30));
-  p.y = Math.max(p.r + 8, Math.min(p.y, WB.h - 52));
+  p.r = Math.max(60, Math.min(p.r, 2000));                 // ขยายเกินขอบจอได้
+  if(center || (!p.x && !p.y)){
+    p.r = Math.max(60, Math.min(p.r, WB.w / 2 - 44, WB.h - 70));
+    p.x = wbVC()[0]; p.y = WB.doc ? wbVC()[1] + wbVis().h * .12 : Math.min(WB.h - 56, WB.h * .62); p.a = center ? 0 : p.a;
+  }
+  p.x = Math.max(0, Math.min(p.x, WB.w));                  // กันแค่จุดกึ่งกลางไม่ให้หลุดจอ ตัวไม้ล้นขอบได้
+  p.y = Math.max(0, Math.min(p.y, WB.h));
 }
 function wbProPt(lx, ly){ const p = WB.pt, c = Math.cos(p.a), s = Math.sin(p.a); return [p.x + lx * c - ly * s, p.y + lx * s + ly * c]; }
-function wbProHandles(){ const r = WB.pt.r; return { mv:wbProPt(0, 40), rot:wbProPt(r + 30, 0), sz:wbProPt(-(r + 30), 0) }; }
+function wbProHandles(){
+  const r = WB.pt.r, keep = q => [Math.max(20, Math.min(q[0], WB.w - 20)), Math.max(20, Math.min(q[1], WB.h - 20))];   // ปุ่มอยู่ในจอเสมอ
+  return { mv:keep(wbProPt(0, 40)), rot:keep(wbProPt(r + 30, 0)), sz:keep(wbProPt(-(r + 30), 0)) };
+}
+/* ป้ายบอกมุมของไม้โปร: เขียว = เส้นฐานตรงระนาบพอดี */
+function wbProBadge(x){
+  const p = WB.pt;
+  let d = Math.round(-p.a * 1800 / Math.PI) / 10; d = ((d % 360) + 360) % 360; if(d > 180) d -= 360;
+  const flat = d === 0 || Math.abs(d) === 180, up = Math.abs(d) === 90;
+  const t = flat ? "✓ ตรงแนวระดับพอดี " + Math.abs(d) + "°" : up ? "✓ ตั้งฉากพอดี 90°" : "เอียง " + d + "°";
+  x.save(); x.font = "700 13px Arial,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  const w = x.measureText(t).width + 18;
+  const cx = Math.max(w / 2 + 4, Math.min(p.x, WB.w - w / 2 - 4)), cy = Math.max(15, Math.min(p.y + 76, WB.h - 15));
+  x.fillStyle = flat || up ? "#188038" : "#4B5563"; x.fillRect(cx - w / 2, cy - 12, w, 24);
+  x.fillStyle = "#fff"; x.fillText(t, cx, cy + 1);
+  if(flat || up){                                          // เส้นฐานเป็นสีเขียวยืนยัน
+    x.strokeStyle = "#188038"; x.lineWidth = 2.5; x.beginPath();
+    const a = wbProPt(-p.r, 0), b = wbProPt(p.r, 0); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke();
+  }
+  x.restore();
+}
 function wbProDraw(x, handles){
   const p = WB.pt, r = p.r, dk = WB.bg === "board";
   const ink = dk ? "#EDE8FF" : "#1d1d1b", fill = dk ? "rgba(190,170,255,.16)" : "rgba(247,244,214,.72)";
@@ -9349,6 +9372,7 @@ function wbProDraw(x, handles){
   x.fillText("90", 0, -R1);
   x.restore();
   if(!handles) return;
+  wbProBadge(x);
   const h = wbProHandles();
   x.save(); x.lineCap = "round"; x.lineJoin = "round";
   [[h.mv, 0], [h.rot, 1], [h.sz, 2]].forEach(([q, k]) => {
@@ -9377,8 +9401,12 @@ function wbProPick(e){
 function wbProMove(e){
   const c = WB.cur, rc = WB.rect, x = e.clientX - rc.left, y = e.clientY - rc.top, o = c.o, p = WB.pt;
   if(c.mode === "mv"){ p.x = o.x + x - c.sx; p.y = o.y + y - c.sy; }
-  else if(c.mode === "rot") p.a = Math.atan2(y - o.y, x - o.x);
-  else p.r = Math.hypot(x - o.x, y - o.y) - 30;
+  else if(c.mode === "rot"){
+    const a = o.a + Math.atan2(y - o.y, x - o.x) - Math.atan2(c.sy - o.y, c.sx - o.x);   // หมุนตามระยะที่ลาก ไม่กระโดด
+    const q = Math.PI / 2, near = Math.round(a / q) * q;
+    p.a = Math.abs(a - near) < .07 ? near : a;             // ใกล้ 0/90/180° ไม่เกิน 4° → ดูดให้ตรงพอดี
+  }
+  else p.r = o.r + Math.hypot(x - o.x, y - o.y) - Math.hypot(c.sx - o.x, c.sy - o.y);
   wbProFit();
   if(!WB.raf) WB.raf = requestAnimationFrame(() => { WB.raf = 0; if(WB.cur && WB.cur.pro) wbShow(); });
 }
@@ -10502,7 +10530,9 @@ function wbFull(on){
   el.fab.style.left = el.fab.style.top = "";          // เข้าเต็มจอทุกครั้ง → ปุ่มกลับไปเริ่มที่มุมขวาบน
   el.full.innerHTML = on ? "✕<span>ออก</span>" : "⛶<span>เต็มจอ</span>";
   if(on){
-    const rq = WB.root.requestFullscreen || WB.root.webkitRequestFullscreen;   // ไอแพด/คอมที่รองรับ → ซ่อนแถบเบราว์เซอร์ด้วย (ไม่รองรับก็ใช้แบบเต็มหน้าเว็บ)
+    /* iPad/iPhone: เต็มจอของเบราว์เซอร์จะหลุดเมื่อปัดนิ้วลง (เช่น ตอนลากไม้โปร) → ใช้เต็มหน้าเว็บแทน */
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const rq = !ios && (WB.root.requestFullscreen || WB.root.webkitRequestFullscreen);   // ไอแพด/คอมที่รองรับ → ซ่อนแถบเบราว์เซอร์ด้วย (ไม่รองรับก็ใช้แบบเต็มหน้าเว็บ)
     if(rq){
       try{
         const pr = rq.call(WB.root, { navigationUI:"hide" });
@@ -11085,6 +11115,7 @@ registerTool({
     cv.addEventListener("pointerup", e => wbUp(e, false));
     cv.addEventListener("pointercancel", e => wbUp(e, true));
     cv.addEventListener("contextmenu", e => e.preventDefault());
+    cv.addEventListener("touchmove", e => { if(WB.full && e.cancelable) e.preventDefault(); }, { passive:false });   // ลากบนกระดานแล้วหน้าจอไม่เลื่อนตาม
 
     document.addEventListener("keydown", e => {
       if(!WB.stage || !WB.stage.offsetParent) return;
