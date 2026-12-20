@@ -1636,10 +1636,17 @@ function examWeights(fm, fe, wm, we){
   const pe = we!==null && we!==undefined ? we : (fe||0);
   return { pm, pe, full: pm + pe, custom: (wm!==null && wm!==undefined) || (we!==null && we!==undefined) };
 }
-function examWeighted(mc, es, fm, fe, pm, pe){
-  const part = (v, f, p) => (v!==null && v!==undefined && f>0) ? v / f * p : 0;
-  return part(mc, fm, pm) + part(es, fe, pe);
+/* ปรนัย / อัตนัย "ปัดขึ้นเป็นจำนวนเต็มทีละส่วนก่อน" แล้วค่อยเอามารวมกัน (เช่น 7.2 + 4.1 -> 8 + 5 = 13) */
+const ceilInt = v => Math.ceil(v - 1e-9);
+function examParts(mc, es, fm, fe, pm, pe){
+  const part = (v, f, p) => {
+    if(v===null || v===undefined) return null;
+    return ceilInt(f>0 ? v / f * p : v);      // ไม่ได้ตั้งคะแนนเต็ม = ใช้คะแนนดิบ
+  };
+  const m = part(mc, fm, pm), e = part(es, fe, pe);
+  return { m, e, tot: (m||0) + (e||0), has: m!==null || e!==null };
 }
+function examWeighted(mc, es, fm, fe, pm, pe){ return examParts(mc, es, fm, fe, pm, pe).tot; }
 
 /* โหลดคะแนนสอบที่บันทึกไว้ของ (ภาคเรียน + ประเภทที่เลือก + ห้อง + วิชา) เข้ามาในหน้าจอ */
 function loadExamUi(){
@@ -1698,7 +1705,7 @@ function renderExam(){
       <td class="exam-tot"></td></tr>`;
   });
   wrap.innerHTML = `<table class="score-table exam-table"><thead><tr><th class="name-head">ชื่อ</th><th>จิตพิสัย<small class="wd" id="behHeadFull"></small></th><th>ปรนัย</th><th>อัตนัย</th><th>รวม<small class="wd" id="examTotFull"></small></th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="hint" style="padding:10px 12px 0;">จิตพิสัยพิมพ์คะแนนเองได้ (ใส่เกินคะแนนเต็มได้เล็กน้อยเพื่อปัดคะแนน — ช่องจะเป็นสีเหลือง) · ปรนัย/อัตนัย ช่องสีแดง = เกินคะแนนเต็ม · รวมปัดเป็นจำนวนเต็ม · กด "บันทึกคะแนนสอบ" ด้านล่างครั้งเดียว</div>`;
+    <div class="hint" style="padding:10px 12px 0;">จิตพิสัยพิมพ์คะแนนเองได้ (ใส่เกินคะแนนเต็มได้เล็กน้อยเพื่อปัดคะแนน — ช่องจะเป็นสีเหลือง) · ปรนัย/อัตนัย ช่องสีแดง = เกินคะแนนเต็ม · ปรนัย/อัตนัยปัดขึ้นเป็นจำนวนเต็มก่อนแล้วค่อยรวมกัน · กด "บันทึกคะแนนสอบ" ด้านล่างครั้งเดียว</div>`;
   refreshExamCalc();
 }
 /* คำนวณรวม/ตรวจเกินคะแนนเต็มโดยไม่วาดตารางใหม่ (ไม่ให้แป้นพิมพ์หลุด) */
@@ -1728,8 +1735,8 @@ function refreshExamCalc(){
     be.classList.toggle("plus", v.beh!==null && v.beh>=0 && fb!==null && v.beh>fb);       // เกินเต็ม = เหลือง (อนุญาต ใช้ปัดคะแนน)
     const has = v.mc!==null || v.es!==null;
     if(has || v.beh!==null) filled++;
-    const raw = W.custom ? examWeighted(v.mc, v.es, fm, fe, W.pm, W.pe) : (v.mc||0)+(v.es||0);
-    qs(".exam-tot", tr).innerHTML = has ? `<b>${Math.round(raw + 1e-9)}</b>` : "";       // ปัดเศษแบบปกติ .5 ขึ้น ไม่เหลือทศนิยม
+    const P = examParts(v.mc, v.es, fm, fe, W.pm, W.pe);            // ปรนัย/อัตนัยปัดขึ้นทีละส่วนก่อน แล้วค่อยบวกกัน
+    qs(".exam-tot", tr).innerHTML = has ? `<b>${P.tot}</b>` : "";
   });
   const info = qs("#examInfo"); if(info) info.textContent = `${u.vals.size} คน · ลงแล้ว ${filled}`;
   updateExamSaveBar();
@@ -1908,7 +1915,7 @@ function computeSummary(w, ov){
       const mc = numOrNull(r?.["ปรนัย"]), es = numOrNull(r?.["อัตนัย"]);
       let ex = 0;
       if(full[t]>0 && (mc!==null || es!==null)){
-        const sc = Math.round(examWeighted(mc, es, exW[t].fm, exW[t].fe, exW[t].pm, exW[t].pe) + 1e-9);   // คะแนนสอบปัดเป็นจำนวนเต็มเหมือนหน้าลงคะแนน
+        const sc = examWeighted(mc, es, exW[t].fm, exW[t].fe, exW[t].pm, exW[t].pe);   // ปรนัย/อัตนัยปัดขึ้นทีละส่วนก่อน แล้วบวกกัน (เหมือนหน้าลงคะแนน)
         ex = sc / full[t] * EX[t];
       }
       o["ex"+TK[t]] = ex;
@@ -1957,7 +1964,7 @@ function renderWeights(){
     <div class="w-total" id="wTotal"></div>
     <div class="hint" style="margin:6px 0 0;">✏️ อยากแก้สัดส่วน → เปิด Apps Script แล้วแก้ <b>SCORE_WEIGHTS</b> (บนสุดของไฟล์ — workm / behm / mid / workf / behf / fin) จากนั้น Deploy › เวอร์ชันใหม่ แล้วรีเฟรชหน้านี้</div>
     <div class="w-hours"><label><span>คาบ/สัปดาห์ <small>(ใช้หาเกณฑ์ มส. = ×18 สัปดาห์ ×20%)</small></span><input type="number" inputmode="numeric" min="0" step="1" data-hw="1" placeholder="เช่น 2" value="${hw===""?"":hw}"></label></div>
-    <div class="hint" style="margin:8px 0 0;">คะแนนเก็บ = หัวคะแนนที่ตั้งชื่องานไว้ (คิดแยกกลางภาค/ปลายภาค) · จิตพิสัย = คะแนนที่กรอกเองในแท็บคะแนนสอบ (เทียบกับคะแนนเต็มจิตพิสัยของครึ่งภาคนั้น) · สอบ = (ปรนัย+อัตนัย ปัดเป็นจำนวนเต็ม) ÷ คะแนนเต็ม · แตะ ✎ ข้างช่องจิตเพื่อแก้คะแนนได้เลย</div>
+    <div class="hint" style="margin:8px 0 0;">คะแนนเก็บ = หัวคะแนนที่ตั้งชื่องานไว้ (คิดแยกกลางภาค/ปลายภาค) · จิตพิสัย = คะแนนที่กรอกเองในแท็บคะแนนสอบ (เทียบกับคะแนนเต็มจิตพิสัยของครึ่งภาคนั้น) · สอบ = (ปรนัยปัดขึ้น + อัตนัยปัดขึ้น) ÷ คะแนนเต็ม · แตะ ✎ ข้างช่องจิตเพื่อแก้คะแนนได้เลย</div>
     </div></details>`;
   qs("#wFold").addEventListener("toggle", e=>{ try{ localStorage.setItem("kc_wFold", e.target.open ? "1" : "0"); }catch(err){} });
 }
@@ -2696,14 +2703,16 @@ async function copyCheckSheetImage(acts, showNames){
   try{ const blob = await buildCheckSheetImage(acts, showNames); hideSaving(); showCheckImagePreview(blob); }
   catch(e){ hideSaving(); console.error(e); toast("สร้างรูปไม่สำเร็จ ลองใหม่อีกครั้ง"); }
 }
-function showCheckImagePreview(blob){
+function showCheckImagePreview(blob, opt){
+  opt = opt || {};
+  const ttl = opt.title || "ตารางเช็คงาน", fname = opt.file || `ตารางเช็คงาน-${state.score.room}-${state.score.subject}`;
   const old = qs("#modalCheckImg"); if(old){ const im = qs("img", old); if(im && im.dataset.url) URL.revokeObjectURL(im.dataset.url); old.remove(); }
   const url = URL.createObjectURL(blob), { room, subject } = state.score;
   const m = document.createElement("div"); m.className = "modal-backdrop"; m.id = "modalCheckImg";
-  m.innerHTML = `<div class="modal-sheet"><h3>📸 ตัวอย่างรูปตารางเช็คงาน</h3>
+  m.innerHTML = `<div class="modal-sheet"><h3>📸 ตัวอย่างรูป${esc(ttl)}</h3>
     <p class="hint" id="ckHint" style="margin:-8px 0 10px;">ดูรูปให้เรียบร้อยก่อน แล้วกด “คัดลอกรูป” ไปวางในกลุ่มได้เลย (ถ้าคัดลอกไม่ได้ ให้กดค้างที่รูป หรือกดบันทึกรูป)</p>
-    <div style="max-height:52vh; overflow:auto; border-radius:12px; border:1px solid #E1E7F3; margin-bottom:12px; background:#fff;"><img alt="ตารางเช็คงาน" style="display:block; width:100%; height:auto;"></div>
-    <div class="modal-actions" style="flex-wrap:wrap;"><button class="btn btn-outline" data-close>ปิด</button><a class="btn btn-outline" id="ckSave" download="ตารางเช็คงาน-${esc(room)}-${esc(subject)}.png" style="text-align:center; text-decoration:none;">💾 บันทึกรูป</a><button class="btn btn-primary" id="ckCopy" style="flex-basis:100%;">📋 คัดลอกรูป</button></div></div>`;
+    <div style="max-height:52vh; overflow:auto; border-radius:12px; border:1px solid #E1E7F3; margin-bottom:12px; background:#fff;"><img alt="${esc(ttl)}" style="display:block; width:100%; height:auto;"></div>
+    <div class="modal-actions" style="flex-wrap:wrap;"><button class="btn btn-outline" data-close>ปิด</button><a class="btn btn-outline" id="ckSave" download="${esc(fname)}.png" style="text-align:center; text-decoration:none;">💾 บันทึกรูป</a><button class="btn btn-primary" id="ckCopy" style="flex-basis:100%;">📋 คัดลอกรูป</button></div></div>`;
   const img = qs("img", m); img.src = url; img.dataset.url = url; qs("#ckSave", m).href = url;
   document.body.appendChild(m);
   const close = ()=>{ m.classList.remove("active"); setTimeout(()=>{ URL.revokeObjectURL(url); m.remove(); }, 450); };
@@ -2733,6 +2742,155 @@ function printCheckSheet(acts, showNames){
   const mk = () => { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-outline btn-sm"; b.textContent = "🖨️ พิมพ์ / 📸 รูปตาราง"; b.addEventListener("click", openPrintModal); return b; };
   const a = qs("#addHeaderBtn"); if(a) a.after(mk());
   const tb = qs("#pendInfo")?.parentElement; if(tb) tb.insertBefore(mk(), qs("#pendInfo"));
+})();
+
+
+/* ================= พิมพ์ / คัดลอกรูป "คะแนนสอบ" (เลขที่ · ชื่อ-สกุล · ปรนัย · อัตนัย · รวม — ไม่แสดงจิตพิสัย) ================= */
+function examSheetData(){
+  const { room, subject } = state.score, u = state.examUi;
+  const roster = scoreRoster(room);
+  const fm = numOrNull(u.mc), fe = numOrNull(u.es);
+  const W = examWeights(fm, fe, numOrNull(u.wmc), numOrNull(u.wes));
+  const rows = roster.map(st=>{
+    const v = u.vals.get(st.key) || { mc:null, es:null };
+    const P = examParts(v.mc, v.es, fm, fe, W.pm, W.pe);
+    return { st, m:P.m, e:P.e, rm:v.mc, re:v.es, tot:P.tot, has:P.has };
+  });
+  return { room, subject, rows, fullM: fm>0 ? fm : null, fullE: fe>0 ? fe : null, full: W.full>0 ? W.full : null,
+           title:`คะแนนสอบ${period.type} · ${room} · ${subject}`,
+           sub:`ภาคเรียนที่ ${period.term} · ${period.type}` };
+}
+async function buildExamImage(D){
+  const FF = "'Noto Sans Thai','Sarabun',Tahoma,sans-serif";
+  try{ await Promise.all(["500","700"].map(w=> document.fonts.load(`${w} 16px 'Noto Sans Thai'`, "กขคง"))); }catch(e){}
+  const SC = 2, F = (w,s)=> `${w} ${s}px ${FF}`, roster = D.rows;
+  const mctx = document.createElement("canvas").getContext("2d");
+  const mw = (txt, font)=>{ mctx.font = font; return mctx.measureText(txt).width; };
+  const ell = (txt, maxW, font)=>{ txt = String(txt); if(mw(txt,font) <= maxW) return txt; while(txt.length>1 && mw(txt+"…",font) > maxW) txt = txt.slice(0,-1); return txt+"…"; };
+  const PAD = 22, BAN_H = 78, LEG_H = 34, ROW_H = 36, HEAD_H = 58, NOW = 58, CELL = 100, TOTW = 110;
+  const NAMEW = Math.min(340, Math.max(180, Math.ceil(Math.max(0, ...roster.map(r=> mw(String(r.st.label ?? ""), F(500,15))))) + 30));
+  const tblW = NOW + NAMEW + CELL*2 + TOTW;
+  const W = Math.max(Math.ceil(tblW + PAD*2), Math.ceil(Math.max(mw(D.title, F(700,22)), mw(D.sub, F(500,13))) + PAD*2 + 60), 380);
+  const H = PAD + BAN_H + 12 + LEG_H + 6 + HEAD_H + roster.length*ROW_H + PAD + 8;
+  const cv = document.createElement("canvas"); cv.width = W*SC; cv.height = H*SC;
+  const c = cv.getContext("2d"); c.scale(SC, SC); c.textBaseline = "middle";
+  const rr = (x,y,w,h,r)=>{ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); };
+  const bg = c.createLinearGradient(0,0,W,H); bg.addColorStop(0,"#F3F7FF"); bg.addColorStop(1,"#FBF3FF");
+  c.fillStyle = bg; c.fillRect(0,0,W,H);
+  // แบนเนอร์
+  const bx = PAD, by = PAD, bw = W - PAD*2;
+  c.save(); rr(bx,by,bw,BAN_H,20); c.clip();
+  const bgr = c.createLinearGradient(bx,by,bx+bw,by+BAN_H); bgr.addColorStop(0,"#4C8DF6"); bgr.addColorStop(.55,"#7B61F0"); bgr.addColorStop(1,"#E85DA8");
+  c.fillStyle = bgr; c.fillRect(bx,by,bw,BAN_H);
+  c.fillStyle = "rgba(255,255,255,.14)"; c.beginPath(); c.arc(bx+bw-40,by+10,56,0,7); c.fill();
+  c.fillStyle = "rgba(255,255,255,.10)"; c.beginPath(); c.arc(bx+bw-110,by+BAN_H+6,40,0,7); c.fill();
+  c.fillStyle = "rgba(255,255,255,.10)"; c.beginPath(); c.arc(bx+30,by+BAN_H-4,30,0,7); c.fill();
+  c.restore();
+  c.fillStyle = "#fff"; c.textAlign = "left";
+  c.font = F(700,22); c.fillText(ell(D.title, bw-36, F(700,22)), bx+20, by+29);
+  c.font = F(500,13); c.globalAlpha = .92; c.fillText(ell(D.sub, bw-36, F(500,13)), bx+20, by+56); c.globalAlpha = 1;
+  // คำอธิบาย
+  const ly = by + BAN_H + 12 + LEG_H/2;
+  const fullTxt = [D.fullM!==null ? `ปรนัยเต็ม ${fmtNum(D.fullM)}` : "", D.fullE!==null ? `อัตนัยเต็ม ${fmtNum(D.fullE)}` : "", D.full!==null ? `รวมเต็ม ${fmtNum(D.full)}` : ""].filter(Boolean).join("  ·  ");
+  c.fillStyle = "#3B4A6B"; c.font = F(500,13); c.textAlign = "left"; c.fillText(ell(fullTxt || "คะแนนสอบ", W-PAD*2-10, F(500,13)), PAD+4, ly);
+  // การ์ดตาราง
+  const tx = Math.round((W - tblW)/2), ty = by + BAN_H + 12 + LEG_H + 6, th = HEAD_H + roster.length*ROW_H;
+  c.save(); c.shadowColor = "rgba(60,80,140,.18)"; c.shadowBlur = 16; c.shadowOffsetY = 4; c.fillStyle = "#fff"; rr(tx,ty,tblW,th,16); c.fill(); c.restore();
+  c.save(); rr(tx,ty,tblW,th,16); c.clip();
+  const hf = c.createLinearGradient(tx,ty,tx,ty+HEAD_H); hf.addColorStop(0,"#E6EDFC"); hf.addColorStop(1,"#D9E4FA");
+  c.fillStyle = hf; c.fillRect(tx,ty,NOW+NAMEW,HEAD_H);
+  c.fillStyle = "#2B3A67"; c.font = F(700,14); c.textAlign = "center";
+  c.fillText("เลขที่", tx+NOW/2, ty+HEAD_H/2+2);
+  c.fillText("ชื่อ-สกุล", tx+NOW+NAMEW/2, ty+HEAD_H/2+2);
+  const cols = [
+    { x: tx+NOW+NAMEW,        w:CELL, t:"ปรนัย",  f:D.fullM, p:CK_PAL[3] },
+    { x: tx+NOW+NAMEW+CELL,   w:CELL, t:"อัตนัย", f:D.fullE, p:CK_PAL[1] },
+    { x: tx+NOW+NAMEW+CELL*2, w:TOTW, t:"รวม",    f:D.full,  p:CK_PAL[2] }
+  ];
+  cols.forEach(k=>{
+    c.fillStyle = k.p[1]; c.fillRect(k.x,ty,k.w,HEAD_H);
+    c.fillStyle = k.p[0]; c.fillRect(k.x,ty,k.w,5);
+    c.fillStyle = "#2B3445"; c.textAlign = "center"; c.font = F(700,15);
+    c.fillText(k.t, k.x+k.w/2, ty+HEAD_H/2 - (k.f!==null ? 5 : -2));
+    if(k.f!==null){ c.font = F(500,11.5); c.fillStyle = "#5A6788"; c.fillText(`เต็ม ${fmtNum(k.f)}`, k.x+k.w/2, ty+HEAD_H/2+14); }
+  });
+  // แถว
+  roster.forEach((r,i)=>{
+    const y = ty + HEAD_H + i*ROW_H, cy = y + ROW_H/2;
+    c.fillStyle = i%2 ? "#EFF2F8" : "#FFFFFF"; c.fillRect(tx,y,tblW,ROW_H);
+    c.fillStyle = "#4A5778"; c.font = F(700,14); c.textAlign = "center"; c.fillText(String(r.st.no ?? ""), tx+NOW/2, cy);
+    c.fillStyle = "#1F2A44"; c.font = F(500,15); c.textAlign = "left"; c.fillText(ell(String(r.st.label ?? ""), NAMEW-24, F(500,15)), tx+NOW+12, cy);
+    c.textAlign = "center";
+    [[r.rm, cols[0]],[r.re, cols[1]]].forEach(([v,k])=>{
+      if(v===null){ c.fillStyle = "#C3CBDD"; c.font = F(500,15); c.fillText("–", k.x+k.w/2, cy); }
+      else { c.fillStyle = "#1F2A44"; c.font = F(600,16); c.fillText(String(v), k.x+k.w/2, cy); }
+    });
+    const k = cols[2];
+    if(r.has){
+      const ratio = D.full ? r.tot / D.full : null;
+      const bgc = ratio===null ? "#E6EDFC" : ratio>=.8 ? "#DDF6E4" : ratio>=.5 ? "#FFF0D2" : "#FDE5E5";
+      const fgc = ratio===null ? "#2B3A67" : ratio>=.8 ? "#1B8A43" : ratio>=.5 ? "#A65F00" : "#C62828";
+      const label = fmtNum(r.tot); c.font = F(700,16);
+      const bwid = Math.max(48, mw(label, F(700,16)) + 22);
+      c.fillStyle = bgc; rr(k.x + (k.w-bwid)/2, cy-13, bwid, 26, 13); c.fill();
+      c.fillStyle = fgc; c.fillText(label, k.x+k.w/2, cy+.5);
+    } else { c.fillStyle = "#C3CBDD"; c.font = F(500,15); c.fillText("–", k.x+k.w/2, cy); }
+  });
+  c.strokeStyle = "rgba(120,140,190,.22)"; c.lineWidth = 1;
+  [tx+NOW, tx+NOW+NAMEW, tx+NOW+NAMEW+CELL, tx+NOW+NAMEW+CELL*2].forEach(x=>{ c.beginPath(); c.moveTo(Math.round(x)+.5,ty+5); c.lineTo(Math.round(x)+.5,ty+th); c.stroke(); });
+  c.restore();
+  return await new Promise((ok, no)=> cv.toBlob(b=> b ? ok(b) : no(new Error("สร้างรูปไม่สำเร็จ")), "image/png"));
+}
+function buildExamSheetHTML(D){
+  const body = D.rows.map(r=> `<tr><td class="no">${esc(r.st.no ?? "")}</td><td class="nm">${esc(r.st.label)}</td><td>${r.rm===null ? "" : r.rm}</td><td>${r.re===null ? "" : r.re}</td><td class="tt">${r.has ? fmtNum(r.tot) : ""}</td></tr>`).join("");
+  const fh = f => f!==null ? `<small>เต็ม ${fmtNum(f)}</small>` : "";
+  return `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${esc(D.title)}</title>
+<style>
+  @page{ size:A4 portrait; margin:10mm; }
+  *{box-sizing:border-box;}
+  body{margin:0; font-family:'Noto Sans Thai','Sarabun',Tahoma,sans-serif; color:#111; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .bar{ text-align:center; padding:10px; font-family:sans-serif; } .bar button{ font-size:16px; padding:8px 22px; cursor:pointer; }
+  .bar p{ font-size:13px; color:#666; margin:6px 0 0; } @media print{ .bar{display:none;} }
+  h1{ font-size:16px; margin:0 0 1mm; } .sub{ font-size:11px; color:#444; margin-bottom:3mm; }
+  table{ border-collapse:collapse; table-layout:fixed; width:100%; }
+  th,td{ border:.25mm solid #333; padding:0; text-align:center; }
+  thead{ display:table-header-group; } tr{ break-inside:avoid; page-break-inside:avoid; }
+  th{ background:#EDEDED; font-size:11px; font-weight:700; height:11mm; } th small{ display:block; font-weight:500; font-size:9px; color:#555; }
+  td{ height:7mm; font-size:12px; }
+  tbody tr:nth-child(even) td{ background:#EFEFEF; }
+  td.no{ font-weight:700; } td.nm{ text-align:left; padding-left:2mm; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } td.tt{ font-weight:700; }
+</style></head><body>
+  <div class="bar"><button onclick="window.print()">🖨 พิมพ์</button> <button onclick="window.close()" style="margin-left:8px;">‹ ปิดหน้านี้</button>
+    <p>กระดาษ A4 แนวตั้ง · ตั้งค่าพิมพ์เป็นขนาด 100% และปิดส่วนหัว/ท้ายกระดาษของเบราว์เซอร์</p></div>
+  <h1>${esc(D.title)}</h1><div class="sub">${esc(D.sub)}</div>
+  <table><colgroup><col style="width:14mm"><col><col style="width:26mm"><col style="width:26mm"><col style="width:26mm"></colgroup>
+  <thead><tr><th>เลขที่</th><th>ชื่อ-สกุล</th><th>ปรนัย${fh(D.fullM)}</th><th>อัตนัย${fh(D.fullE)}</th><th>รวม${fh(D.full)}</th></tr></thead><tbody>${body}</tbody></table>
+</body></html>`;
+}
+function examSheetReady(){
+  const D = examSheetData();
+  if(!D.rows.length){ toast("ไม่พบรายชื่อนักเรียนในห้องนี้"); return null; }
+  if(!D.rows.some(r=> r.has)){ toast("ยังไม่มีคะแนนสอบปรนัย/อัตนัยให้แสดงครับ"); return null; }
+  return D;
+}
+async function copyExamImage(){
+  const D = examSheetReady(); if(!D) return;
+  showSaving("กำลังสร้างรูป...");
+  try{ const blob = await buildExamImage(D); hideSaving(); showCheckImagePreview(blob, { title:"คะแนนสอบ", file:`คะแนนสอบ${period.type}-${D.room}-${D.subject}` }); }
+  catch(e){ hideSaving(); console.error(e); toast("สร้างรูปไม่สำเร็จ ลองใหม่อีกครั้ง"); }
+}
+function printExamSheet(){
+  const D = examSheetReady(); if(!D) return;
+  const win = window.open("", "_blank");
+  if(!win){ toast("เบราว์เซอร์บล็อกป๊อปอัป กรุณาอนุญาตแล้วลองใหม่"); return; }
+  win.document.open(); win.document.write(buildExamSheetHTML(D)); win.document.close();
+}
+(function addExamPrintButtons(){
+  const info = qs("#examInfo"); if(!info) return;
+  const mk = (txt, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-outline btn-sm"; b.textContent = txt; b.addEventListener("click", fn); return b; };
+  const tb = info.parentElement;
+  tb.insertBefore(mk("🖨️ พิมพ์", printExamSheet), info);
+  tb.insertBefore(mk("📸 รูปคะแนนสอบ", copyExamImage), info);
 })();
 
 
