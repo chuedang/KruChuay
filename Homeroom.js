@@ -2959,3 +2959,100 @@ function hrOnPeriodChanged(){
     }
   });
 })();
+
+/* ================= แลกเงิน (งานวันวิชาการ) — เก็บในชีท Setup ชนิด hrMoney ================= */
+(function(){
+const COINS = [[20,"#2F80ED"],[10,"#F2801D"],[5,"#8E44C9"]];
+const home = qs("#view-homeroom"), tiles = home && qs(".hr-tiles", home);
+if(!tiles) return;
+const coin = (v,c,s=30)=>`<i class="mx-coin" style="--c:${c};--s:${s}px">${v}</i>`;
+document.head.insertAdjacentHTML("beforeend", `<style>
+.mx-coin{display:inline-grid;place-items:center;width:var(--s);height:var(--s);flex:none;border-radius:50%;background:var(--c);color:#fff;font:700 calc(var(--s)*.42)/1 Sarabun,sans-serif;font-style:normal;box-shadow:inset 0 0 0 2px rgba(255,255,255,.65),0 2px 5px rgba(0,0,0,.2)}
+.hr-tile.money{background:#FFF4D6;color:#7A5200}
+.mx-box{background:#fff;color:#1F2A44;border-radius:14px;padding:12px;margin-bottom:10px}
+.mx-amt{width:100%;font:inherit;padding:10px;border:1px solid #C9D2E6;border-radius:10px;box-sizing:border-box;background:#fff;color:#1F2A44}
+.mx-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font:inherit;border:0;cursor:pointer}
+.mx-row .n{flex:1;min-width:0}.mx-row small{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;align-items:center}
+.mx-row b.a{white-space:nowrap;color:#1B8A43}.mx-row b.a.zero{color:#9AA3B8}
+.mx-ov{position:fixed;inset:0;z-index:900;background:rgba(10,16,35,.55);display:none;align-items:center;justify-content:center;padding:16px}
+.mx-ov.on{display:flex}.mx-ov .mx-box{width:100%;max-width:380px;max-height:92vh;overflow:auto;margin:0}
+.mx-step{display:flex;align-items:center;gap:10px;margin-top:10px}.mx-step span{flex:1}
+.mx-step button{width:40px;height:40px;border-radius:10px;border:1px solid #C9D2E6;background:#F3F6FD;color:#1F2A44;font-size:20px;cursor:pointer}
+.mx-step output{min-width:30px;text-align:center;font-weight:700}
+</style>`);
+tiles.insertAdjacentHTML("beforeend", `<button type="button" class="hr-tile money" id="hrGoMoney"><span class="t-ico">🪙</span><b>แลกเงิน</b><small>งานวันวิชาการ</small></button>`);
+home.insertAdjacentHTML("afterend", `<section id="view-hr-money" class="view">
+<div class="mx-box mx-row" style="cursor:default"><button type="button" class="btn btn-outline btn-sm" id="mxBack">‹ กลับ</button><b class="n" id="mxTitle"></b></div>
+<div class="mx-box" id="mxSum"></div><div id="mxList"></div></section>`);
+document.body.insertAdjacentHTML("beforeend", `<div class="mx-ov" id="mxOv"><div class="mx-box">
+<b id="mxName"></b><p style="margin:10px 0 4px">จำนวนเงินที่แลก (บาท)</p><input class="mx-amt" id="mxAmt" type="number" inputmode="numeric" min="0" step="1">
+<p style="margin:12px 0 0">เหรียญที่แลก (ไม่ใส่ก็ได้)</p>
+${COINS.map(([v,c])=>`<div class="mx-step">${coin(v,c,38)}<span>${v} บาท</span><button type="button" data-v="${v}" data-d="-1">−</button><output id="mxC${v}">0</output><button type="button" data-v="${v}" data-d="1">+</button></div>`).join("")}
+<p id="mxNote" style="margin:10px 0;color:#A65F00;min-height:1.2em"></p>
+<div class="mx-row"><button type="button" class="btn btn-outline n" id="mxCancel">ยกเลิก</button><button type="button" class="btn btn-primary n" id="mxSave">บันทึก</button></div></div></div>`);
+
+let recs = [], list = [], cur = null, coins = {};
+const ov = qs("#mxOv"), amt = qs("#mxAmt");
+const t = v => String(v ?? "").trim();
+const who = s => ({ no:t(s.no), name:s.name, sid:s.code });
+const find = w => recs.find(r=> t(r["ภาคเรียนที่"])===t(period.term) && sameLv(r["ระดับชั้น"], hr.room) && (w.sid ? t(r["รหัส"])===w.sid : t(r["ชื่อ-สกุล"])===w.name));
+const coinsHtml = o => COINS.filter(([v])=>o && +o[v]).map(([v,c])=>`<span>${coin(v,c,22)} ×${+o[v]}</span>`).join("");
+
+function render(){
+  list = hrStudents().map(who);
+  qs("#mxTitle").textContent = `แลกเงิน · ${hr.room}`;
+  let total = 0, n = 0; const sum = {20:0,10:0,5:0};
+  qs("#mxList").innerHTML = list.map((w,i)=>{
+    const r = find(w), a = r ? +r["จำนวนเงิน"]||0 : 0, o = r && r["เหรียญ"];
+    total += a; if(a) n++; COINS.forEach(([v])=> sum[v] += o ? +o[v]||0 : 0);
+    return `<button type="button" class="mx-box mx-row" data-i="${i}"><span>${esc(w.no)}</span><span class="n">${esc(w.name)}<small>${coinsHtml(o)}</small></span><b class="a${a?"":" zero"}">${a ? a.toLocaleString()+" ฿" : "ยังไม่แลก"}</b></button>`;
+  }).join("") || `<div class="mx-box">ไม่พบรายชื่อนักเรียน</div>`;
+  qs("#mxSum").innerHTML = `ภาคเรียนที่ ${esc(period.term)} · แลกแล้ว ${n}/${list.length} คน<br><b style="font-size:1.4em">รวม ${total.toLocaleString()} บาท</b><div class="mx-row" style="cursor:default;flex-wrap:wrap">${coinsHtml(sum)}</div>`;
+}
+async function open(){
+  if(!hrEnsureRoom().length) return;
+  if(!t(period.term)){ toast("เลือกภาคเรียนที่หน้าแรกก่อนครับ"); return; }
+  showSaving("กำลังโหลดข้อมูลแลกเงิน");
+  try{
+    const data = await apiGet("hrMoney");
+    if(!Array.isArray(data)){ toast("ต้อง Deploy Apps Script เป็นเวอร์ชันใหม่ก่อนครับ"); return; }
+    recs = data;
+    showView("view-hr-money"); render();
+  }catch(e){ toast("โหลดข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง"); }
+  finally{ hideSaving(); }
+}
+const coinTotal = ()=> COINS.reduce((s,[v])=> s + v*coins[v], 0);
+function paint(){
+  COINS.forEach(([v])=> qs("#mxC"+v).textContent = coins[v]);
+  const c = coinTotal(), a = +amt.value||0;
+  qs("#mxNote").textContent = c && c!==a ? `เหรียญรวม ${c} บาท ไม่ตรงกับจำนวนเงิน ${a} บาท` : "";
+}
+qs("#hrGoMoney").addEventListener("click", open);
+qs("#mxBack").addEventListener("click", ()=> showView("view-homeroom"));
+amt.addEventListener("input", paint);
+qs("#mxList").addEventListener("click", e=>{
+  const b = e.target.closest("[data-i]"); if(!b) return;
+  cur = list[+b.dataset.i]; const r = find(cur);
+  COINS.forEach(([v])=> coins[v] = r && r["เหรียญ"] ? +r["เหรียญ"][v]||0 : 0);
+  amt.value = r && +r["จำนวนเงิน"] ? r["จำนวนเงิน"] : "";
+  qs("#mxName").textContent = `เลขที่ ${cur.no} ${cur.name}`;
+  paint(); ov.classList.add("on");
+});
+ov.addEventListener("click", e=>{
+  const b = e.target.closest("[data-v]"); if(!b) return;
+  const v = +b.dataset.v, d = +b.dataset.d;
+  if(coins[v] + d < 0) return;
+  coins[v] += d; amt.value = Math.max(0, (+amt.value||0) + d*v) || ""; paint();
+});
+qs("#mxCancel").addEventListener("click", ()=> ov.classList.remove("on"));
+qs("#mxSave").addEventListener("click", async ()=>{
+  const a = +amt.value || 0;
+  if(a < 0 || !Number.isInteger(a)){ toast("จำนวนเงินต้องเป็นจำนวนเต็ม ไม่ติดลบ"); return; }
+  showSaving("กำลังบันทึกการแลกเงิน");
+  const res = await apiPost({ action:"saveMoney", term:period.term, level:hr.room, ...cur, amount:a, coins:{...coins} });
+  hideSaving();
+  if(!res.success){ toast(res.message || "บันทึกไม่สำเร็จ"); return; }
+  const old = find(cur); if(old) recs.splice(recs.indexOf(old),1);
+  recs.push(res.record); ov.classList.remove("on"); render(); toast("บันทึกแล้ว");
+});
+})();
