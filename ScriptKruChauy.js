@@ -2828,8 +2828,8 @@ async function buildExamImage(D){
     const k = cols[2];
     if(r.has){
       const ratio = D.full ? r.tot / D.full : null;
-      const bgc = ratio===null ? "#E6EDFC" : ratio>=.8 ? "#DDF6E4" : ratio>=.5 ? "#FFF0D2" : "#FDE5E5";
-      const fgc = ratio===null ? "#2B3A67" : ratio>=.8 ? "#1B8A43" : ratio>=.5 ? "#A65F00" : "#C62828";
+      const bgc = ratio===null ? "#E6EDFC" : ratio>=.5 ? "#DDF6E4" : "#FDE5E5";
+      const fgc = ratio===null ? "#2B3A67" : ratio>=.5 ? "#1B8A43" : "#C62828";
       const label = fmtNum(r.tot); c.font = F(700,16);
       const bwid = Math.max(48, mw(label, F(700,16)) + 22);
       c.fillStyle = bgc; rr(k.x + (k.w-bwid)/2, cy-13, bwid, 26, 13); c.fill();
