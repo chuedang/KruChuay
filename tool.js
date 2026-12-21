@@ -7033,7 +7033,7 @@ const XM_L = "กขคงจ";
 const xmAr = s => String(s ?? "").replace(/[๐-๙]/g, d => "๐๑๒๓๔๕๖๗๘๙".indexOf(d));
 const xmMonthNow = () => { const d = new Date(); return XM_MONTHS[d.getMonth()] + " " + (d.getFullYear() + 543); };
 const XM_DEF = { subj:"เพิ่มเติม", subjCustom:"", topic:"", note:"", n1:20, s1:15, n2:5, s2:15, lay:"auto", diff:"ramp",
-  formula:false, formulaTxt:"", hdrGrade:"", month:xmMonthNow(), time:"1 ชั่วโมง 30 นาที", exName:"", nameLine:true, cols:"2", fs:"16", newPage:true, dots:true, sheet:true, gmode:"none", tmode:"none" };
+  formula:false, formulaTxt:"", hdrGrade:"", month:xmMonthNow(), time:"1 ชั่วโมง 30 นาที", exName:"", nameLine:true, cols:"2", fs:"16", newPage:true, dots:true, sheet:true, scratch:false, gmode:"none", tmode:"none" };
 const XM = { v:{}, grade:"", sel:{}, cnt:{}, raw:"", lay:{}, open:{}, parsedRaw:"", ans:false, data:null, edited:false, cur:"" };
 try{
   const o = JSON.parse(localStorage.getItem(XM_KEY) || "{}") || {};
@@ -7583,6 +7583,8 @@ function xmDoc(opt){
     }).join("");
   }
   if(!body) body = `<p>ยังไม่มีข้อสอบ</p>`;
+  /* กระดาษทด — หน้าเปล่าท้ายสุด (ไม่ใส่ในฉบับเฉลย) */
+  if(xs("scratch") && !ans) body += `<div class="scr pb"><u>กระดาษทด</u></div>`;
   const FAM = "'KCThai','TH Sarabun New','TH SarabunPSK','TH Sarabun','Sarabun',Tahoma,sans-serif";
   const css = `
 @font-face{font-family:"KCThai"; src:local("TH Sarabun New"), local("THSarabunNew"), local("TH SarabunPSK"), local("THSarabunPSK"), local("TH Sarabun")${XM_FONT_URL ? `, url("${XM_FONT_URL}")` : ""};}
@@ -7599,7 +7601,7 @@ h1{font-size:1.15em; text-align:center; margin:0 0 2pt;} .exn{text-align:center;
 .ins,.fm{display:flex; gap:8pt; margin-bottom:2pt;} .fm > div{flex:1;} .insl{flex:0 0 auto;} .insa{flex:0 0 auto; white-space:nowrap; margin-right:14pt;} .insb{flex:1; min-width:0;}
 .fm .fi{display:inline-block; margin:0 22pt 2pt 0;} .fm .fr{margin:0;}
 .pt{font-weight:bold; text-decoration:underline; margin:6pt 0 5pt; break-after:avoid;} .pt .pn{font-weight:normal; text-decoration:none;}
-.pb{break-before:page;}
+.pb{break-before:page;} .scr{text-align:center; font-weight:bold; font-size:1.25em;}
 .cols{column-count:2; column-gap:11mm; column-rule:1px solid #000;} .cols.c1{column-count:1; column-rule:0;}
 .q{display:flex; align-items:baseline; gap:5pt; break-inside:avoid; margin:0 0 8pt;} .qn{flex:0 0 auto; min-width:1.5em;} .qb{flex:1; min-width:0;}
 .ch{display:grid; grid-template-columns:1fr; margin-top:2pt; column-gap:6pt; row-gap:1pt;} .ch.g2{grid-template-columns:1fr 1fr;}
@@ -7643,7 +7645,7 @@ function post(){try{parent.postMessage({kcXm:1,h:Math.max(document.documentEleme
 function waitImgs(){var im=[].slice.call(document.images).filter(function(i){return !i.complete;});if(!im.length)return Promise.resolve();return Promise.race([Promise.all(im.map(function(i){return new Promise(function(r){i.onload=i.onerror=r;});})),new Promise(function(r){setTimeout(r,3000);})]);}
 function build(){var src=document.getElementById('xsrc');if(!src)return;
 var pr=document.createElement('div');pr.style.cssText='position:absolute;visibility:hidden;width:180mm;height:1px';document.body.appendChild(pr);var W=pr.getBoundingClientRect().width;pr.style.width='10mm';var G=pr.getBoundingClientRect().width;pr.style.width='5mm';var G5=pr.getBoundingClientRect().width;pr.remove();var ST=W+G;
-var b=src.getBoundingClientRect().left,mx=0,els=src.querySelectorAll('.top1,h1,.exn,.ru,.ins,.fm,.pt,.cols,.q,.w,.sum,.as,.row,p');
+var b=src.getBoundingClientRect().left,mx=0,els=src.querySelectorAll('.top1,h1,.exn,.ru,.ins,.fm,.pt,.cols,.q,.w,.sum,.as,.row,.scr,p');
 for(var i=0;i<els.length;i++){var r=els[i].getBoundingClientRect();if((r.width||r.height)&&r.right>mx)mx=r.right;}
 var n=Math.max(1,Math.min(60,Math.floor(Math.max(0,mx-b-2)/ST)+1)),pg=document.getElementById('pages');
 for(var k=0;k<n;k++){var sh=document.createElement('div');sh.className='sheet';var vp=document.createElement('div');vp.className='vp';
@@ -7705,7 +7707,7 @@ function xmFormHtml(){
       <div class="field"><label>ชื่อการสอบ <small class="pf-hint">(ไม่ใส่ก็ได้)</small></label>${xmInp("exName", "เช่น สอบกลางภาคเรียนที่ ๑")}</div>
       <div class="pf-2"><div class="field"><label>คอลัมน์ตอนปรนัย</label>${xmOpts("cols", [["2","2 คอลัมน์ (แบบข้อสอบจริง)"],["1","1 คอลัมน์"]])}</div>
         <div class="field"><label>ขนาดตัวอักษร</label>${xmOpts("fs", [["14","14 pt"],["15","15 pt"],["16","16 pt"],["17","17 pt"],["18","18 pt"]])}</div></div>
-      <div class="xm-sws">${xmSw("nameLine", "ช่องชื่อ ชั้น เลขที่")}${xmSw("dots", "เส้นประให้เขียนวิธีทำ (อัตนัย)")}${xmSw("newPage", "ขึ้นหน้าใหม่ (กระดาษคำตอบ / ตอนอัตนัย)")}${xmSw("sheet", "แนบกระดาษคำตอบ (image/Answer.png) ต่อท้ายตอนปรนัย")}</div>
+      <div class="xm-sws">${xmSw("nameLine", "ช่องชื่อ ชั้น เลขที่")}${xmSw("scratch", "เพิ่มหน้ากระดาษทด (หน้าสุดท้าย)")}${xmSw("dots", "เส้นประให้เขียนวิธีทำ (อัตนัย)")}${xmSw("newPage", "ขึ้นหน้าใหม่ (กระดาษคำตอบ / ตอนอัตนัย)")}${xmSw("sheet", "แนบกระดาษคำตอบ (image/Answer.png) ต่อท้ายตอนปรนัย")}</div>
     </details>
 
     <div class="field" style="margin-top:12px;"><label>หมายเหตุถึง AI <small class="pf-hint">(ไม่ใส่ก็ได้)</small></label>${xmInp("note", "เช่น ใช้ตัวเลขจำนวนเต็ม ไม่ต้องมีเศษส่วน")}</div>
