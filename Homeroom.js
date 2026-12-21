@@ -3049,7 +3049,7 @@ qs("#mxSave").addEventListener("click", async ()=>{
   const a = +amt.value || 0;
   if(a < 0 || !Number.isInteger(a)){ toast("จำนวนเงินต้องเป็นจำนวนเต็ม ไม่ติดลบ"); return; }
   showSaving("กำลังบันทึกการแลกเงิน");
-  const res = await apiPost({ action:"saveMoney", term:period.term, level:hr.room, ...cur, amount:a, coins:{...coins} });
+  const res = await apiPost({ type:"saveMoney", term:period.term, level:hr.room, ...cur, amount:a, coins:{...coins} });
   hideSaving();
   if(!res.success){ toast(res.message || "บันทึกไม่สำเร็จ"); return; }
   const old = find(cur); if(old) recs.splice(recs.indexOf(old),1);
