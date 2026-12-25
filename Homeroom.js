@@ -2968,7 +2968,10 @@ if(!tiles) return;
 const coin = (v,c,s=30)=>`<i class="mx-coin" style="--c:${c};--s:${s}px">${v}</i>`;
 document.head.insertAdjacentHTML("beforeend", `<style>
 .mx-coin{display:inline-grid;place-items:center;width:var(--s);height:var(--s);flex:none;border-radius:50%;background:var(--c);color:#fff;font:700 calc(var(--s)*.42)/1 Sarabun,sans-serif;font-style:normal;box-shadow:inset 0 0 0 2px rgba(255,255,255,.65),0 2px 5px rgba(0,0,0,.2)}
-.hr-tile.money{background:#FFF4D6;color:#7A5200}
+.hr-tile.mxt{background:#FFF4D6;color:#7A5200}
+.hr-tile.mxt .t-ico{background:#E8890C}
+.hr-tile.mxt .t-ico svg{width:64%;height:64%;display:block;margin:auto}
+#savingOverlay{z-index:1000}
 .mx-box{background:#fff;color:#1F2A44;border-radius:14px;padding:12px;margin-bottom:10px}
 .mx-amt{width:100%;font:inherit;padding:10px;border:1px solid #C9D2E6;border-radius:10px;box-sizing:border-box;background:#fff;color:#1F2A44}
 .mx-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font:inherit;border:0;cursor:pointer}
@@ -2980,18 +2983,21 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .mx-step button{width:40px;height:40px;border-radius:10px;border:1px solid #C9D2E6;background:#F3F6FD;color:#1F2A44;font-size:20px;cursor:pointer}
 .mx-step output{min-width:30px;text-align:center;font-weight:700}
 </style>`);
-tiles.insertAdjacentHTML("beforeend", `<button type="button" class="hr-tile money" id="hrGoMoney"><span class="t-ico">🪙</span><b>แลกเงิน</b><small>งานวันวิชาการ</small></button>`);
+tiles.insertAdjacentHTML("beforeend", `<button type="button" class="hr-tile mxt" id="hrGoMoney"><span class="t-ico"><svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M27 8c7 1 12 6 13 13m-5-3 5 4 4-5M21 40c-7-1-12-6-13-13m5 3-5-4-4 5"/></g><g fill="#FFE08A" stroke="#fff" stroke-width="2.5"><circle cx="15" cy="14" r="10"/><circle cx="33" cy="34" r="10"/></g><g fill="#8A5200" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle"><text x="15" y="18.5">฿</text><text x="33" y="38.5">฿</text></g></svg></span><b>แลกเงิน</b><small>งานวันวิชาการ</small></button>`);
 home.insertAdjacentHTML("afterend", `<section id="view-hr-money" class="view">
 <div class="mx-box mx-row" style="cursor:default"><button type="button" class="btn btn-outline btn-sm" id="mxBack">‹ กลับ</button><b class="n" id="mxTitle"></b></div>
 <div class="mx-box" id="mxSum"></div><div id="mxList"></div></section>`);
 document.body.insertAdjacentHTML("beforeend", `<div class="mx-ov" id="mxOv"><div class="mx-box">
-<b id="mxName"></b><p style="margin:10px 0 4px">จำนวนเงินที่แลก (บาท)</p><input class="mx-amt" id="mxAmt" type="number" inputmode="numeric" min="0" step="1">
-<p style="margin:12px 0 0">เหรียญที่แลก (ไม่ใส่ก็ได้)</p>
+<b id="mxName"></b>
+<div id="mxOld" style="margin-top:10px;padding:10px;border-radius:10px;background:#F3F6FD"></div>
+<p style="margin:10px 0 4px" id="mxAmtLbl"></p><input class="mx-amt" id="mxAmt" type="number" inputmode="numeric" min="0" step="1">
+<p style="margin:12px 0 0" id="mxCoinLbl"></p>
 ${COINS.map(([v,c])=>`<div class="mx-step">${coin(v,c,38)}<span>${v} บาท</span><button type="button" data-v="${v}" data-d="-1">−</button><output id="mxC${v}">0</output><button type="button" data-v="${v}" data-d="1">+</button></div>`).join("")}
 <p id="mxNote" style="margin:10px 0;color:#A65F00;min-height:1.2em"></p>
 <div class="mx-row"><button type="button" class="btn btn-outline n" id="mxCancel">ยกเลิก</button><button type="button" class="btn btn-primary n" id="mxSave">บันทึก</button></div></div></div>`);
 
 let recs = [], list = [], cur = null, coins = {};
+let base = { amt:0, coins:{} }, fixing = false;   // ยอดเดิม / กำลังแก้ยอดเดิมอยู่ไหม
 const ov = qs("#mxOv"), amt = qs("#mxAmt");
 const t = v => String(v ?? "").trim();
 const who = s => ({ no:t(s.no), name:s.name, sid:s.code });
@@ -3025,7 +3031,24 @@ const coinTotal = ()=> COINS.reduce((s,[v])=> s + v*coins[v], 0);
 function paint(){
   COINS.forEach(([v])=> qs("#mxC"+v).textContent = coins[v]);
   const c = coinTotal(), a = +amt.value||0;
-  qs("#mxNote").textContent = c && c!==a ? `เหรียญรวม ${c} บาท ไม่ตรงกับจำนวนเงิน ${a} บาท` : "";
+  const notes = c && c!==a ? [`เหรียญรวม ${c} บาท ไม่ตรงกับจำนวนเงิน ${a} บาท`] : [];
+  if(base.amt && !fixing && a) notes.push(`รวมหลังบันทึก ${(base.amt+a).toLocaleString()} บาท`);
+  qs("#mxNote").textContent = notes.join(" · ");
+}
+// เปิดกล่อง: ปกติเริ่มชุดใหม่จาก 0, โหมดแก้ไขจะเอายอดเดิมมาใส่ให้แก้
+function fill(edit){
+  fixing = edit;
+  const has = base.amt || COINS.some(([v])=>base.coins[v]), adding = has && !edit;
+  COINS.forEach(([v])=> coins[v] = edit ? base.coins[v] : 0);
+  amt.value = edit && base.amt ? base.amt : "";
+  const old = qs("#mxOld");
+  old.style.display = has ? "" : "none";
+  old.innerHTML = !has ? "" : edit
+    ? `กำลังแก้ยอดเดิม (ตัวเลขที่บันทึกจะแทนของเก่า) <button type="button" class="btn btn-outline btn-sm" data-fix="0">กลับไปแลกเพิ่ม</button>`
+    : `แลกไว้แล้ว <b>${base.amt.toLocaleString()} บาท</b><div class="mx-row" style="cursor:default;flex-wrap:wrap;margin:6px 0">${coinsHtml(base.coins)}</div><button type="button" class="btn btn-outline btn-sm" data-fix="1">แก้ยอดเดิม</button>`;
+  qs("#mxAmtLbl").textContent = adding ? "แลกเพิ่มครั้งนี้ (บาท)" : "จำนวนเงินที่แลก (บาท)";
+  qs("#mxCoinLbl").textContent = adding ? "เหรียญที่เพิ่มครั้งนี้ (ไม่ใส่ก็ได้)" : "เหรียญที่แลก (ไม่ใส่ก็ได้)";
+  paint();
 }
 qs("#hrGoMoney").addEventListener("click", open);
 qs("#mxBack").addEventListener("click", ()=> showView("view-homeroom"));
@@ -3033,12 +3056,13 @@ amt.addEventListener("input", paint);
 qs("#mxList").addEventListener("click", e=>{
   const b = e.target.closest("[data-i]"); if(!b) return;
   cur = list[+b.dataset.i]; const r = find(cur);
-  COINS.forEach(([v])=> coins[v] = r && r["เหรียญ"] ? +r["เหรียญ"][v]||0 : 0);
-  amt.value = r && +r["จำนวนเงิน"] ? r["จำนวนเงิน"] : "";
+  base = { amt: r ? +r["จำนวนเงิน"]||0 : 0, coins:{} };
+  COINS.forEach(([v])=> base.coins[v] = r && r["เหรียญ"] ? +r["เหรียญ"][v]||0 : 0);
   qs("#mxName").textContent = `เลขที่ ${cur.no} ${cur.name}`;
-  paint(); ov.classList.add("on");
+  fill(false); ov.classList.add("on");
 });
 ov.addEventListener("click", e=>{
+  const f = e.target.closest("[data-fix]"); if(f){ fill(f.dataset.fix==="1"); return; }
   const b = e.target.closest("[data-v]"); if(!b) return;
   const v = +b.dataset.v, d = +b.dataset.d;
   if(coins[v] + d < 0) return;
@@ -3048,11 +3072,18 @@ qs("#mxCancel").addEventListener("click", ()=> ov.classList.remove("on"));
 qs("#mxSave").addEventListener("click", async ()=>{
   const a = +amt.value || 0;
   if(a < 0 || !Number.isInteger(a)){ toast("จำนวนเงินต้องเป็นจำนวนเต็ม ไม่ติดลบ"); return; }
+  const adding = !fixing;
+  if(adding && !a && !coinTotal()){ toast("ยังไม่ได้ใส่จำนวนที่แลกเพิ่ม"); return; }
+  const total = adding ? base.amt + a : a, sum = {};
+  COINS.forEach(([v])=> sum[v] = coins[v] + (adding ? base.coins[v] : 0));
   showSaving("กำลังบันทึกการแลกเงิน");
-  const res = await apiPost({ type:"saveMoney", term:period.term, level:hr.room, ...cur, amount:a, coins:{...coins} });
-  hideSaving();
-  if(!res.success){ toast(res.message || "บันทึกไม่สำเร็จ"); return; }
+  ov.classList.remove("on");   // ปิดกล่องกรอกก่อน ให้เห็นหน้าโหลดชัด
+  let res;
+  try{ res = await apiPost({ type:"saveMoney", term:period.term, level:hr.room, ...cur, amount:total, coins:sum }); }
+  catch(e){ res = null; }
+  finally{ hideSaving(); }
+  if(!res || !res.success){ ov.classList.add("on"); toast((res && res.message) || "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง"); return; }
   const old = find(cur); if(old) recs.splice(recs.indexOf(old),1);
-  recs.push(res.record); ov.classList.remove("on"); render(); toast("บันทึกแล้ว");
+  recs.push(res.record); render(); toast("บันทึกแล้ว");
 });
 })();
